@@ -62,31 +62,8 @@ python main.py --config config/Observer_Admittance_PE.yaml --no-viewer --no-plot
 | `internal_wrench_full_rate.npz`、`internal_wrench_6d.png` | 每个物理步、每条臂的三个力分量（N）和三个力矩分量（N·m），保留正负号 |
 | `energy_tank.png` | 仅混合方案：四个腕部的能量罐状态 |
 
-[两方案内力对照图（6×2）](docs/figures/internal-wrench-6x2.png)：左列 PE，右列混合方案；每行是同一个分量，每幅叠加四条臂。比较同一行即可，不需要用 RMS 替代分量。要用自己的两次运行重画，分别传入程序打印的结果目录。以下 PowerShell 示例取两套方案各自最近一次运行（应为相同时长、完整结束）：
+[两方案内力对照图（6×2）](docs/figures/internal-wrench-6x2.png)：左列 PE，右列混合方案；每行是同一个分量。要用自己的两次运行重画，分别传入程序打印的结果目录。以下 PowerShell 示例取两套方案各自最近一次运行（应为相同时长、完整结束）：
 
-```powershell
-$pe = (Get-ChildItem results/Parameter_Estimation -Directory | Sort-Object Name -Descending | Select-Object -First 1).FullName
-$hybrid = (Get-ChildItem results/Observer_Admittance_PE -Directory | Sort-Object Name -Descending | Select-Object -First 1).FullName
-python tools/compare_wrenches.py "$pe" "$hybrid" --output results/internal-wrench-6x2.png
-```
 
-重新录制视频需要可离屏渲染的 OpenGL 环境，以及在 `PATH` 中、支持 `libx264` 的 FFmpeg。此命令会重跑两套仿真并生成 MP4 和同名 JPG，不需要旧日志：
 
-```powershell
-python tools/record_comparison.py --output results/transport-comparison.mp4
-python -m unittest discover -s tests
-```
 
-## 仓库导航
-
-| 目录 | 内容 |
-| --- | --- |
-| [config/](config/) | 两个方案入口；`base.yaml`、`shared_transport.yaml` 仅供继承 |
-| [model/](model/) | MJCF 场景、机器人、板和网格 |
-| [src/algorithms/](src/algorithms/) | PE 内环与观测器、混合参考层；[src/](src/) 另含仿真循环、任务优先级和结果记录 |
-| [tests/](tests/) · [tools/](tools/) | 回归测试、对照图和录屏工具 |
-| [docs/](docs/) | 理论说明、验证方法、架构图与精选演示 |
-
-**论文**：[Ren、Sosnowski、Hirche，IEEE T-RO (2020)](https://doi.org/10.1109/TRO.2020.2971416)；[Zeng 等，IEEE TNNLS (2025)](https://doi.org/10.1109/TNNLS.2024.3478215)。仓库不附论文 PDF。
-
-**授权**：本仓库的项目代码采用 [MIT 许可证](LICENSE)。第三方模型网格不因随仓库提供而自动获得同一授权；网格与演示素材的来源及再分发状态见[资源说明](docs/ASSETS.md)。
