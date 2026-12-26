@@ -9,20 +9,20 @@ import mujoco
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from src.algorithms.Parameter_Estimation.controllers.paper import (
+from src.algorithms.parameter_estimation.controllers.paper import (
     damped_inverse, gradients, internal_wrench_regressor, rigid_inertia_wrist_prior, robust_gain, tool_regressor)
-from src.algorithms.Parameter_Estimation.tools.paper_dynamics import rigid_reference_regressor
-from src.algorithms.Parameter_Estimation.observers.paper import PaperAllocation
+from src.algorithms.parameter_estimation.tools.paper_dynamics import rigid_reference_regressor
+from src.algorithms.parameter_estimation.observers.paper import PaperAllocation
 from src.trajectories.shared_transport import PaperTrajectory
-from src.algorithms.Parameter_Estimation.tools.geometry import rz
-from src.algorithms.Parameter_Estimation.tools.dynamics import embedding
+from src.algorithms.parameter_estimation.tools.geometry import rz
+from src.algorithms.parameter_estimation.tools.dynamics import embedding
 from src.config import ROOT, load_config
 from src.simulation import Simulator
 
 
 class ParameterEstimationTests(unittest.TestCase):
     def test_eq18_local_reference_rates_and_frame(self):
-        from src.algorithms.Parameter_Estimation.controllers.paper import ee_reference_frame
+        from src.algorithms.parameter_estimation.controllers.paper import ee_reference_frame
         from src.kinematics import rpy_chart, rpy_matrix
         x = np.arange(6)*.08; v = np.linspace(-.4,.7,6); a = np.linspace(.7,-.3,6)
         G = rpy_matrix([.4,-.3,.7]); h = 2.e-4
@@ -33,7 +33,7 @@ class ParameterEstimationTests(unittest.TestCase):
         np.testing.assert_allclose(q,pose(0),atol=1.e-12)
         np.testing.assert_allclose(dq,(pose(h)-pose(-h))/(2*h),atol=1.e-7)
         np.testing.assert_allclose(ddq,(pose(h)-2*pose(0)+pose(-h))/h**2,atol=1.e-7)
-        sim = Simulator(load_config(ROOT/'config/Parameter_Estimation.yaml')).algorithm
+        sim = Simulator(load_config(ROOT/'config/parameter_estimation.yaml')).algorithm
         sim.before_step(0)
         for i,r in enumerate(sim.robots):
             st=r.read_state(read_weld=False)
@@ -51,7 +51,7 @@ class ParameterEstimationTests(unittest.TestCase):
         np.testing.assert_allclose(dk, -10. * np.diag(gain_k) @ Yk.T @ np.diag(ko) @ e)
 
     def test_formal_network_matches_paper_directed_edges(self):
-        cfg = load_config(ROOT / 'config' / 'Parameter_Estimation.yaml', viewer=False, plots=False)
+        cfg = load_config(ROOT / 'config' / 'parameter_estimation.yaml', viewer=False, plots=False)
         self.assertEqual(Simulator(cfg).algorithm.neighbors, [(), (0, 2), (1,), (0,)])
 
     def test_allocation_acceleration_on_shared_reference(self):
@@ -79,7 +79,7 @@ class ParameterEstimationTests(unittest.TestCase):
         np.testing.assert_allclose((altered_next_rate - changed[1])/dt, changed[2], atol=2e-5)
 
     def test_scaled_home_matches_allocation_initial_pose(self):
-        cfg = load_config(ROOT / 'config' / 'Parameter_Estimation.yaml',
+        cfg = load_config(ROOT / 'config' / 'parameter_estimation.yaml',
                           viewer=False, plots=False, duration=.001)
         sim = Simulator(cfg)
         self.assertAlmostEqual(sim.algorithm.payload.read_state().position[2], .65)
@@ -87,7 +87,7 @@ class ParameterEstimationTests(unittest.TestCase):
         np.testing.assert_allclose(sim.algorithm.allocator.pose[:, 2], .975)
 
     def test_eq33_carries_neighbor_integral_into_next_reference(self):
-        cfg = load_config(ROOT / 'config' / 'Parameter_Estimation.yaml', viewer=False, plots=False)
+        cfg = load_config(ROOT / 'config' / 'parameter_estimation.yaml', viewer=False, plots=False)
         alg = Simulator(cfg).algorithm
         alg.nodes[0].xo[0] += .04  # local perturbation visible to R2, not R3
         for step in range(2):
@@ -103,7 +103,7 @@ class ParameterEstimationTests(unittest.TestCase):
             mujoco.mj_step(alg.model, alg.data)
 
     def test_inactive_ca_keeps_single_damped_base_projection_eq35(self):
-        cfg = load_config(ROOT / 'config' / 'Parameter_Estimation.yaml', viewer=False, plots=False)
+        cfg = load_config(ROOT / 'config' / 'parameter_estimation.yaml', viewer=False, plots=False)
         # Exercise a region where the damped N demonstrably differs from N squared.
         cfg['parameter_estimation'].update(delta=1., lambda_max=.5)
         a = Simulator(cfg).algorithm
@@ -125,7 +125,7 @@ class ParameterEstimationTests(unittest.TestCase):
         np.testing.assert_allclose(qr, P @ rate + qb, atol=1e-12)
 
     def test_changing_inactive_witness_cannot_block_base_tracking(self):
-        cfg = load_config(ROOT / 'config' / 'Parameter_Estimation.yaml', viewer=False, plots=False)
+        cfg = load_config(ROOT / 'config' / 'parameter_estimation.yaml', viewer=False, plots=False)
         alg = Simulator(cfg).algorithm
         original = alg.clearance.step
         velocity = np.arange(10.) * .01
@@ -150,7 +150,7 @@ class ParameterEstimationTests(unittest.TestCase):
         np.testing.assert_allclose(v1 - v0, (np.eye(10) - np.linalg.pinv(J) @ J) @ velocity, atol=1e-11)
 
     def test_non_neighbor_pose_reaches_acceleration_only_via_neighbor_derivatives(self):
-        cfg = load_config(ROOT / 'config' / 'Parameter_Estimation.yaml', viewer=False, plots=False)
+        cfg = load_config(ROOT / 'config' / 'parameter_estimation.yaml', viewer=False, plots=False)
         normal, altered = Simulator(cfg).algorithm, Simulator(cfg).algorithm
         altered.allocator.pose[0, 0] += .02
         altered.nodes[0].xo[0] -= .01
@@ -197,8 +197,8 @@ class ParameterEstimationTests(unittest.TestCase):
         self.assertTrue(np.isfinite(P).all())
 
     def test_wrist_and_payload_regressor_in_wrist_coordinates(self):
-        from src.algorithms.Parameter_Estimation.tools.geometry import shift
-        sim = Simulator(load_config(ROOT / 'config' / 'Parameter_Estimation.yaml', viewer=False, plots=False))
+        from src.algorithms.parameter_estimation.tools.geometry import shift
+        sim = Simulator(load_config(ROOT / 'config' / 'parameter_estimation.yaml', viewer=False, plots=False))
         a, m, d = sim.algorithm, sim.model, sim.data
         node, robot = a.nodes[0], a.robots[0]
         rng = np.random.default_rng(45)
@@ -230,7 +230,7 @@ class ParameterEstimationTests(unittest.TestCase):
         J_e, dJ_e = obs.nominal_jacobian, obs.nominal_jacobian_rate
         J_o = shift(r) @ J_e
         dJ_o = shift(r) @ dJ_e
-        from src.algorithms.Parameter_Estimation.tools.geometry import skew
+        from src.algorithms.parameter_estimation.tools.geometry import skew
         dJ_o[:3] -= skew(np.cross((J_e @ state.velocity)[3:], r)) @ J_e[3:]
         v, acc = rng.normal(size=(2, 10))
         g = node.robot_regressor.gravity_W
@@ -244,7 +244,7 @@ class ParameterEstimationTests(unittest.TestCase):
 
     def test_rigid_regressor_preserves_inertial_power_identity(self):
         from scipy.spatial.transform import Rotation
-        from src.algorithms.Parameter_Estimation.tools.inertia import INERTIA_BASIS
+        from src.algorithms.parameter_estimation.tools.inertia import INERTIA_BASIS
         rng = np.random.default_rng(33)
         theta = np.array([2., .2, -.1, .3, 1., 1.5, 2., .02, -.03, .01])
         inertia = np.zeros((6, 6))
@@ -268,7 +268,7 @@ class ParameterEstimationTests(unittest.TestCase):
             self.assertAlmostEqual(denergy, power, delta=2e-7)
 
     def test_body_regressor_matches_nominal_inverse_dynamics_at_actual_reference(self):
-        cfg = load_config(ROOT / 'config' / 'Parameter_Estimation.yaml', viewer=False, plots=False)
+        cfg = load_config(ROOT / 'config' / 'parameter_estimation.yaml', viewer=False, plots=False)
         sim = Simulator(cfg)
         node = sim.algorithm.nodes[0]
         reg = node.robot_regressor
@@ -305,8 +305,8 @@ class ParameterEstimationTests(unittest.TestCase):
             np.testing.assert_allclose(Y @ reg.theta_nominal + known, expected, atol=2e-9)
 
     def test_physical_inertias_close_gravity_and_chassis_acceleration(self):
-        from src.algorithms.Parameter_Estimation.tools.paper_dynamics import body_parameters
-        sim = Simulator(load_config(ROOT / 'config' / 'Parameter_Estimation.yaml'))
+        from src.algorithms.parameter_estimation.tools.paper_dynamics import body_parameters
+        sim = Simulator(load_config(ROOT / 'config' / 'parameter_estimation.yaml'))
         m, d = sim.model, sim.data
         for node in sim.algorithm.nodes:
             reg, robot = node.robot_regressor, node.robot_regressor.robot
@@ -328,7 +328,7 @@ class ParameterEstimationTests(unittest.TestCase):
                 np.testing.assert_allclose(Y @ theta + known, exact, atol=2e-9, rtol=0.)
 
     def test_reduced_metric_power_at_distinct_actual_and_reference_velocities(self):
-        sim = Simulator(load_config(ROOT / 'config' / 'Parameter_Estimation.yaml'))
+        sim = Simulator(load_config(ROOT / 'config' / 'parameter_estimation.yaml'))
         reg = sim.algorithm.nodes[0].robot_regressor
         robot, m, d = reg.robot, reg.model, reg.data
         q0 = sim.data.qpos.copy()
@@ -361,7 +361,7 @@ class ParameterEstimationTests(unittest.TestCase):
             self.assertAlmostEqual(ref @ ((Y-G) @ reg.theta_nominal + known-known_g), dT, delta=2e-6)
 
     def test_eq41_uses_estimated_jacobian_on_both_sides(self):
-        cfg = load_config(ROOT / 'config' / 'Parameter_Estimation.yaml')
+        cfg = load_config(ROOT / 'config' / 'parameter_estimation.yaml')
         cfg['parameter_estimation']['theta_k_initial_m'] = [.04, -.03, .02]
         alg = Simulator(cfg).algorithm
         # Read the same encoder state and pre-update kinematic estimate as the controller.
@@ -380,7 +380,7 @@ class ParameterEstimationTests(unittest.TestCase):
 
     def test_internal_feedforward_and_update_for_zero_and_nonzero_targets(self):
         for expected in (False, True):
-            cfg = load_config(ROOT / 'config' / 'Parameter_Estimation.yaml', viewer=False, plots=False)
+            cfg = load_config(ROOT / 'config' / 'parameter_estimation.yaml', viewer=False, plots=False)
             if expected:
                 cfg['parameter_estimation']['internal_wrench_target_object'] = [
                     [0, 2, 0, 0, 0, 0], [0]*6, [0, -2, 0, 0, 0, 0], [0]*6]
@@ -405,7 +405,7 @@ class ParameterEstimationTests(unittest.TestCase):
             self.assertGreater(np.linalg.norm(a.sample['internal_torque']), 0.)  # robust term, also at F_Id=0
 
     def test_wheel_and_arm_commands_are_not_limited_in_paper_simulation(self):
-        sim = Simulator(load_config(ROOT / 'config' / 'Parameter_Estimation.yaml', viewer=False, plots=False))
+        sim = Simulator(load_config(ROOT / 'config' / 'parameter_estimation.yaml', viewer=False, plots=False))
         r = sim.algorithm.robots[0]
         cmd = np.r_[np.full(3, 8e3), np.full(7, 120.)]
         applied = r.apply_command(cmd, r.read_state(read_weld=False))
@@ -421,7 +421,7 @@ class ParameterEstimationTests(unittest.TestCase):
         np.testing.assert_allclose(sim.data.qfrc_actuator[r.arm_v], cmd[3:])
 
     def test_adaptation_and_actuators_do_not_use_load_diagnostics(self):
-        cfg = load_config(ROOT / 'config' / 'Parameter_Estimation.yaml', viewer=False, plots=False, duration=.032)
+        cfg = load_config(ROOT / 'config' / 'parameter_estimation.yaml', viewer=False, plots=False, duration=.032)
         sim, other = Simulator(cfg), Simulator(cfg)
         alg, b = sim.algorithm, other.algorithm
         for robot in alg.robots:

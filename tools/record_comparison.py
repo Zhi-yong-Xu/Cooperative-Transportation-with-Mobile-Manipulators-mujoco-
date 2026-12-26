@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT))
 from src.config import load_config  # noqa: E402 (standalone tool in tools/)
 from src.simulation import Simulator  # noqa: E402
 
-SCHEMES = ('Parameter_Estimation', 'Observer_Admittance_PE')
+SCHEMES = ('parameter_estimation', 'observer_admittance_pe')
 FPS = 20
 
 
@@ -25,10 +25,11 @@ def capture(name, cache):
             frames.append(data.qpos.copy())
             times.append(float(data.time))
 
-    _, status = sim.run(on_state=sample)
-    if status != 'completed' or len(frames) < 2:
+    result_directory, status = sim.run(on_state=sample)
+    if status != 'completed' or len(frames) < 2 or result_directory is None:
         raise RuntimeError(f'{name}: incomplete capture ({status})')
     np.savez_compressed(cache / f'{name}.npz', time=times, qpos=frames)
+    return result_directory
 
 
 def encode(cache, output, names=SCHEMES, *, labels=None):
@@ -48,6 +49,7 @@ def encode(cache, output, names=SCHEMES, *, labels=None):
     size = (2 * width, top + height + bottom)
     base = (18, 32, 46)
     accents = ('#64ded1', '#ffba7e')
+    labels = ('Parameter estimation', 'Observer + admittance + energy tank') if labels is None else labels
     light = '#e7f0f6'
     muted = '#b5c9d4'
     font_path = font_manager.findfont('DejaVu Sans')
@@ -135,9 +137,11 @@ if __name__ == '__main__':
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path)
+    parser.add_argument('--figure-dir', type=Path, default=ROOT / 'docs' / 'figures',
+                        help='directory for the observer, transport, and internal-wrench figures')
     args = parser.parse_args()
     names = SCHEMES
-    filename = 'transport-comparison.mp4'
+    filename = 'transport_comparison.mp4'
     if args.output is None:
         args.output = ROOT / 'docs/videos' / filename
     if not shutil.which('ffmpeg'):
@@ -146,9 +150,12 @@ if __name__ == '__main__':
         parser.error('--output 必须是 .mp4 文件')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory() as tmp, TemporaryDirectory(dir=args.output.parent) as staging:
-        for paper in names:
-            capture(paper, Path(tmp))
+        run_directories = [capture(scheme, Path(tmp)) for scheme in names]
         movie = Path(staging) / args.output.name
         encode(Path(tmp), movie, names)
+        from build_readme_figures import build_figures
+
+        for path in build_figures(*run_directories, args.figure_dir):
+            print(f'Figure: {path}')
         movie.replace(args.output)
         movie.with_suffix('.jpg').replace(args.output.with_suffix('.jpg'))

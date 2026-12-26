@@ -14,7 +14,7 @@ from src.trajectories.shared_transport import shared_transport
 
 class SharedTransportTests(unittest.TestCase):
     def test_reference_height_does_not_rescale_with_keyframe(self):
-        settings = load_config(ROOT/'config'/'Observer_Admittance_PE.yaml')['trajectory']
+        settings = load_config(ROOT/'config'/'observer_admittance_pe.yaml')['trajectory']
         for z in (.65, .975):
             trajectory = shared_transport([0., 0., z, 0., 0., 0.], settings)
             self.assertAlmostEqual(trajectory.home[2], .975)
@@ -23,7 +23,7 @@ class SharedTransportTests(unittest.TestCase):
 
     def test_controller_reference_and_derivatives(self):
         cfgs = [load_config(ROOT/'config'/f'{name}.yaml', viewer=False, plots=False)
-                for name in ('Parameter_Estimation', 'Observer_Admittance_PE')]
+                for name in ('parameter_estimation', 'observer_admittance_pe')]
         self.assertEqual(cfgs[0]['trajectory'], cfgs[1]['trajectory'])
         a, b = [Simulator(cfg).algorithm for cfg in cfgs]
         self.assertEqual(cfgs[0]['trajectory']['kind'], 'paper')
@@ -63,7 +63,7 @@ class SharedTransportTests(unittest.TestCase):
 
     def test_both_modes_generate_six_component_plots(self):
         with tempfile.TemporaryDirectory() as tmp:
-            for name in ('Parameter_Estimation', 'Observer_Admittance_PE'):
+            for name in ('parameter_estimation', 'observer_admittance_pe'):
                 with self.subTest(name=name):
                     cfg = load_config(ROOT/'config'/f'{name}.yaml', viewer=False, plots=True,
                                       duration=.025, output=tmp)
@@ -84,7 +84,7 @@ class SharedTransportTests(unittest.TestCase):
                         np.testing.assert_array_equal(wi[np.rint(log['force_time']/dt).astype(int)], log['internal_wrench'])
                         self.assertFalse((path/'internal_force_norm.png').exists())
                         self.assertEqual(log['internal_wrench'].shape[1:], (4, 6))
-                        if name == 'Observer_Admittance_PE':
+                        if name == 'observer_admittance_pe':
                             self.assertTrue((path/'energy_tank.png').is_file())
                             for key in ('stiffness', 'energy', 'internal_used', 'force_time_used'):
                                 self.assertIn(key, history)

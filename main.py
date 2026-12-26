@@ -11,8 +11,8 @@ from src.simulation import Simulator
 def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        '--config', type=Path, default=ROOT / 'config' / 'Parameter_Estimation.yaml',
-        help='方案配置（默认 Parameter_Estimation.yaml）',
+        '--config', type=Path, default=ROOT / 'config' / 'parameter_estimation.yaml',
+        help='方案配置（默认 parameter_estimation.yaml）',
     )
     parser.add_argument('--check-config', action='store_true', help='装配模型与控制节点，不步进或写结果')
     parser.add_argument('--duration', type=float, help='覆盖仿真时长，单位为秒，不改变轨迹参数')

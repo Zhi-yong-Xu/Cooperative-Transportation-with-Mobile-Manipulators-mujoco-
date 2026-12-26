@@ -4,10 +4,10 @@ import numpy as np
 from ..kinematics import rpy_chart, rpy_matrix
 from ..registry import algorithm_registry
 from ..trajectories.shared_transport import PoseReference
-from .impedance_reference.admittance import PaperAdmittanceController
-from .impedance_reference.observer import DistributedDesiredObserver
-from .Parameter_Estimation.observers.paper import rotated_offset
-from .Parameter_Estimation.scenario import ParameterEstimationScenario
+from .observer_admittance.admittance import PaperAdmittanceController
+from .observer_admittance.observer import DistributedDesiredObserver
+from .parameter_estimation.observers.paper import rotated_offset
+from .parameter_estimation.scenario import ParameterEstimationScenario
 
 
 def stack(refs):

@@ -11,10 +11,10 @@ from src.simulation import Simulator
 from src.kinematics import rpy_matrix
 from src.trajectories.shared_transport import PoseReference
 from src.algorithms.observer_admittance_pe import grasp_aux
-from src.algorithms.Parameter_Estimation.controllers.paper import PaperNode
-from src.algorithms.Parameter_Estimation.scenario import ParameterEstimationScenario
-from src.algorithms.impedance_reference.observer import DistributedDesiredObserver
-from src.algorithms.impedance_reference.admittance import PaperAdmittanceController
+from src.algorithms.parameter_estimation.controllers.paper import PaperNode
+from src.algorithms.parameter_estimation.scenario import ParameterEstimationScenario
+from src.algorithms.observer_admittance.observer import DistributedDesiredObserver
+from src.algorithms.observer_admittance.admittance import PaperAdmittanceController
 
 
 def build(name):return Simulator(load_config(ROOT/'config'/f'{name}.yaml',viewer=False,plots=False))
@@ -22,12 +22,12 @@ def build(name):return Simulator(load_config(ROOT/'config'/f'{name}.yaml',viewer
 
 class HybridTests(unittest.TestCase):
     def test_contract_and_donor_parameters(self):
-        pe,hy=[load_config(ROOT/'config'/f'{n}.yaml') for n in ('Parameter_Estimation','Observer_Admittance_PE')]
+        pe,hy=[load_config(ROOT/'config'/f'{n}.yaml') for n in ('parameter_estimation','observer_admittance_pe')]
         for k in ('communication','plant','collision_avoidance','actuation','simulation','parameter_estimation','trajectory'):
             self.assertEqual(hy[k],pe[k],k)
         self.assertEqual(hy['admittance']['mass'], [12.8]*3 + [36]*3)
         self.assertEqual(hy['admittance']['stiffness_initial'], [880,880,1080,1600,1600,1600])
-        sim=build('Observer_Admittance_PE');alg=sim.algorithm
+        sim=build('observer_admittance_pe');alg=sim.algorithm
         self.assertEqual(alg.before_step.__func__,ParameterEstimationScenario.before_step)
         self.assertFalse(hasattr(alg,'allocator'));self.assertTrue(all(type(n) is PaperNode for n in alg.nodes))
         self.assertTrue(all(type(o) is DistributedDesiredObserver for o in alg.desired_observers))
@@ -49,9 +49,9 @@ class HybridTests(unittest.TestCase):
         np.testing.assert_allclose(g.ddx_W[:3],(p(h)+p(-h)-2*p(0))/h**2,atol=1e-7)
 
     def test_port_delay_and_no_wrist_feedback_to_base_target(self):
-        sim=build('Observer_Admittance_PE');alg=sim.algorithm
+        sim=build('observer_admittance_pe');alg=sim.algorithm
         # Perturb only the wrist filter. The base reference must not follow it.
-        other=build('Observer_Admittance_PE').algorithm
+        other=build('observer_admittance_pe').algorithm
         other.filters[0].x_ic_W[0] += .2
         alg.before_step(0);other.before_step(0)
         np.testing.assert_array_equal(alg.sample['nominal_grasp_aux'],other.sample['nominal_grasp_aux'])
@@ -69,7 +69,7 @@ class HybridTests(unittest.TestCase):
 
 
     def test_hybrid_energy_tank_state_is_live_and_recorded(self):
-        alg = build('Observer_Admittance_PE').algorithm
+        alg = build('observer_admittance_pe').algorithm
         alg.before_step(0)
         self.assertIn('energy', alg.sample)
         np.testing.assert_array_equal(alg.sample['energy'], np.full(4, 10.0))
@@ -85,7 +85,7 @@ class HybridTests(unittest.TestCase):
 
 
     def test_tank_uses_paper_switches_and_no_discrete_clipping(self):
-        cfg = load_config(ROOT / 'config' / 'Observer_Admittance_PE.yaml')
+        cfg = load_config(ROOT / 'config' / 'observer_admittance_pe.yaml')
         x, dx = np.zeros(6), np.zeros(6)
         # Use a known adaptation rate: this test is independent of transport tuning.
         params = dict(cfg['admittance'], gamma_force=[2.] * 6)
@@ -119,7 +119,7 @@ class HybridTests(unittest.TestCase):
         np.testing.assert_allclose(adm.K_3_i, adm.K_lower + 2. * dt)
 
     def test_eq39_negative_product_and_eq42_power(self):
-        params = load_config(ROOT / 'config' / 'Observer_Admittance_PE.yaml')['admittance']
+        params = load_config(ROOT / 'config' / 'observer_admittance_pe.yaml')['admittance']
         params.update(stiffness_initial=[300.]*6, gamma_force=[2.]*6, energy_initial=2.)
         zero = np.zeros(6)
         ref = PoseReference(np.array([.01, 0., 0., 0., 0., 0.]), zero, zero)

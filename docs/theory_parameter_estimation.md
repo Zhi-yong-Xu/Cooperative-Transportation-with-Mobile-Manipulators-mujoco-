@@ -1,8 +1,8 @@
 # Parameter_Estimation：从任务分配到轮臂力矩
 
-这是 [Parameter_Estimation.yaml](config/Parameter_Estimation.yaml) **实际运行的闭环**。论文式号指 Ren、Sosnowski、Hirche 的 [Fully Distributed Cooperation for Networked Uncertain Mobile Manipulators](https://doi.org/10.1109/TRO.2020.2971416)。下文用论文符号写连续时间公式，再给出当前源码摘录；没有论文式号的麦轮、避障与坐标变换说明，是模型移植而非原论文的新公式。
+这是 [parameter_estimation.yaml](../config/parameter_estimation.yaml) **实际运行的闭环**。论文式号指 Ren、Sosnowski、Hirche 的 [Fully Distributed Cooperation for Networked Uncertain Mobile Manipulators](https://doi.org/10.1109/TRO.2020.2971416)。下文用论文符号写连续时间公式，再给出当前源码摘录；没有论文式号的麦轮、避障与坐标变换说明，是模型移植而非原论文的新公式。
 
-**信号流：** 板期望轨迹 → 分布式抓点参考 → 腕部运动观测与邻机误差耦合 → 腕部、避障、底盘的速度/加速度分配 → 刚体回归与自适应力矩 → 四轮和七关节。**实测内力不作为本方案的参考修正输入。** 启动：`python main.py --config config/Parameter_Estimation.yaml --viewer`。
+**信号流：** 板期望轨迹 → 分布式抓点参考 → 腕部运动观测与邻机误差耦合 → 腕部、避障、底盘的速度/加速度分配 → 刚体回归与自适应力矩 → 四轮和七关节。**实测内力不作为本方案的参考修正输入。** 启动：`python main.py --config config/parameter_estimation.yaml --viewer`。
 
 | 论文符号 | 当前代码 | 含义 |
 |---|---|---|
@@ -34,7 +34,7 @@ $$
 
 **代码对应。** `self.k[i]` 对应 $\kappa\mathcal P_i$；根节点直接取 `rate`，不更新轨迹系数。`f,df,ddf` 对应共享轨迹基函数及导数；`theta` 按“基函数 × 六个分量”存放。
 
-源码：[`src/algorithms/Parameter_Estimation/observers/paper.py:41–54`](src/algorithms/Parameter_Estimation/observers/paper.py#L41-L54)
+源码：[`src/algorithms/parameter_estimation/observers/paper.py:41–54`](../src/algorithms/parameter_estimation/observers/paper.py#L41-L54)
 
 ```python
     for j in neighbors:
@@ -53,7 +53,7 @@ for i in range(len(x)):
     dx[i, :3] += rotated_offset(eta, omega_ref, zeros, self.offsets[i])[1]  # (23)
 ```
 
-式 (18) 中 $\hat p_{d,i}=\hat{\bar p}_{d,i}$，$\hat o_{d,i}=o(R(\hat{\bar o}_{d,i})\bar R_{i,i})$。代码在 [ee_reference_frame](src/kinematics.py#L92) 同时变换角速度和角加速度。**底盘用变换前的辅助参考，腕部用变换后的参考**；不是两台分配器。
+式 (18) 中 $\hat p_{d,i}=\hat{\bar p}_{d,i}$，$\hat o_{d,i}=o(R(\hat{\bar o}_{d,i})\bar R_{i,i})$。代码在 [ee_reference_frame](../src/kinematics.py#L92) 同时变换角速度和角加速度。**底盘用变换前的辅助参考，腕部用变换后的参考**；不是两台分配器。
 
 ## 2. 实际腕部运动观测与协同误差——式 (30)–(35)、(43)
 
@@ -71,7 +71,7 @@ $$
 
 腕部名义几何雅可比由编码器及麦轮速度嵌入得到；`theta_k` 仅更新腕系三个工具偏置。平动回归列是 $[\omega]_{\times}R_{W,e}$，角向偏置列为零。加上偏置后再把世界角速度转换为 RPY 导数；不要把 `nominal_jacobian` 与用于反馈的 `obs.jacobian` 互换。
 
-源码：[`src/algorithms/Parameter_Estimation/controllers/paper.py:103–113`](src/algorithms/Parameter_Estimation/controllers/paper.py#L103-L113)
+源码：[`src/algorithms/parameter_estimation/controllers/paper.py:103–113`](../src/algorithms/parameter_estimation/controllers/paper.py#L103-L113)
 
 ```python
 J, dJ, omega, base_jacobian_rate = self.robot_regressor.wrist_kinematics(state.heading)
@@ -95,7 +95,7 @@ $$
 
 式 (35) 将 $\dot x_{pr,i}=\dot{\hat x}_{d,i}-\sum_{j\in\mathcal N_i}\varepsilon_i(\Delta x_{o,i}-\Delta x_{o,j})-\Lambda_i e_i$ 定义为主任务参考速度。`coupling` 对应邻居和；`v,a` 是 $\dot x_{pr,i}$ 及其时间导数。
 
-源码：[`src/algorithms/Parameter_Estimation/controllers/paper.py:124–131`](src/algorithms/Parameter_Estimation/controllers/paper.py#L124-L131)
+源码：[`src/algorithms/parameter_estimation/controllers/paper.py:124–131`](../src/algorithms/parameter_estimation/controllers/paper.py#L124-L131)
 
 ```python
 J, dJ = obs.jacobian, obs.jacobian_rate
@@ -108,7 +108,7 @@ a = ddref - coupling_rate - self.tracking_gain * error_rate
 p = self.settings
 ```
 
-`coupling_rate` 用同拍各机的观测与参考导数，而非上一拍差分。先用旧积分形成 `v,a`，再执行 `self.integral += dt * coupling`；[积分推进](src/algorithms/Parameter_Estimation/controllers/paper.py#L150)。
+`coupling_rate` 用同拍各机的观测与参考导数，而非上一拍差分。先用旧积分形成 `v,a`，再执行 `self.integral += dt * coupling`；[积分推进](../src/algorithms/parameter_estimation/controllers/paper.py#L150)。
 
 ## 3. 运动分配——式 (35)、(36) 与避障扩展
 
@@ -124,7 +124,7 @@ $$
 
 $\sigma_{ik}$、$\nu_{ik}$、$\mu_{ik}$ 是该项的奇异值与奇异向量。式 (37) 对式 (35) 求导。**代码对应。** `q_primary`、`q_base` 分别为式 (35) 第一、第二项，下文仅在工程展开中记为 $u_p,u_b$。`w` 是底盘 $x,y,\psi$ 目标速度减去 `subtask_gain` 乘底盘跟踪误差；目标由名义抓点参考加初态标定 `base_bias` 给出。
 
-源码：[`src/task_priority.py:10–26`](src/task_priority.py#L10-L26)
+源码：[`src/task_priority.py:10–26`](../src/task_priority.py#L10-L26)
 
 ```python
 primary, dprimary = inverse(J, dJ, *damping)  # (36)
@@ -145,7 +145,7 @@ q_base = secondary @ base_error
 dq_base = dsecondary @ base_error + secondary @ dbase_error
 ```
 
-**工程扩展：腕部 > 避障 > 底盘。** [避障模块](src/collision_avoidance.py#L145) 按几何对安全裕度选取当前方向，以激活度加权距离梯度生成参考，滤波输出 $\xi,\dot\xi$。有避障命令时，用精确 $N_*=I-\hat J_{e,i}^{+}\hat J_{e,i}$ 投影它。若激活的避障行 $h$ 在该零空间中有可控分量且通过阈值，令 $h_1=hN_*$，$P_b=N_*-h_1^+h_1$；否则 $P_b=I$。活动分支为
+**工程扩展：腕部 > 避障 > 底盘。** [避障模块](../src/collision_avoidance.py#L145) 按几何对安全裕度选取当前方向，以激活度加权距离梯度生成参考，滤波输出 $\xi,\dot\xi$。有避障命令时，用精确 $N_*=I-\hat J_{e,i}^{+}\hat J_{e,i}$ 投影它。若激活的避障行 $h$ 在该零空间中有可控分量且通过阈值，令 $h_1=hN_*$，$P_b=N_*-h_1^+h_1$；否则 $P_b=I$。活动分支为
 
 $$
 \dot\zeta_{r,i}=u_p+N_*\xi+P_b u_b,\qquad
@@ -154,7 +154,7 @@ $$
 
 没有避障修正时保留原式 (35)，不把非幂等的阻尼 $\hat N_{e,i}$ 再乘一次。加速度含投影导数，而不是把参考加速度单独投影。
 
-源码：[`src/task_priority.py:80–86`](src/task_priority.py#L80-L86)
+源码：[`src/task_priority.py:80–86`](../src/task_priority.py#L80-L86)
 
 ```python
 q_ca = ca_velocity_projector @ ca_velocity
@@ -174,32 +174,32 @@ $$
 M_{s,i}\dot s_i+C_{s,i}s_i=\tau_i-J_{\phi,i}^T F_{I,i}-Y_{d,i}(\zeta_i,\dot\zeta_i,\dot\zeta_{r,i},\ddot\zeta_{r,i},\beta_i)\theta_{d,i}. \tag{40}
 $$
 
-**本模型的矩阵构造**（$h,W_b,J_e^g$ 等是工程记号）。每臂有一个 $Y_{d,i}\in\mathbb R^{10\times90}$。**行数 10** 是三维底盘和七个关节的广义力；**列数 90** 是聚合底盘、七个运动臂杆、分配给本臂的物体，各十个惯参。对每个刚体，按本代码顺序：
+**本模型的矩阵构造**（$h$ 是本参数化的质量一阶矩；不要把下述源码中间量当作论文新增的控制变量）。每臂有一个 $Y_{d,i}\in\mathbb R^{10\times90}$。**行数 10** 是三维底盘和七个关节的广义力；**列数 90** 是聚合底盘、七个运动臂杆、分配给本臂的物体，各十个惯参。对每个刚体，按本代码顺序：
 
 $$
 \theta_b=[m,h_x,h_y,h_z,I_{xx},I_{yy},I_{zz},I_{xy},I_{xz},I_{yz}]^T,\qquad h=mc.
 $$
 
-$h$ 是质心一阶矩，$I$ 取关于该刚体所选原点的惯量。板的先验平移并旋转到腕系表示。每一列都对应一个空间惯量基矩阵：用实测构形和速度、参考速度及参考加速度、重力计算该单位基对应的六维参考扳手，十列组成 $W_b\in\mathbb R^{6\times10}$。$J_b^T W_b$ 再把它映射到约化广义力。用 $J_e^{g}$ 表示源码 `J_e` 的**几何**腕雅可比（不等于反馈的解析 $\hat J_{e,i}$），实际拼接为
+$h$ 是质心一阶矩，$I$ 取关于该刚体所选原点的惯量。板的先验平移并旋转到腕系表示。每个刚体的 10 列先由 `rigid_reference_regressor` 按该单位惯量基计算六维参考动力学量，再左乘对应几何雅可比转置映射到约化广义力。源码变量 `Y_inertial` 仅是这一步的空间回归中间矩阵，不是论文中的内力符号。实际拼接为
 
 $$
-Y_{d,i}=\big[J_b^TW_b\mid J_1^TW_1\mid\cdots\mid J_7^TW_7\mid \beta_i(J_e^{g})^TW_o\big].
+Y_{d,i}=\big[Y_{\rm chassis}\mid Y_1\mid\cdots\mid Y_7\mid \beta_iY_{\rm object}\big].
 $$
 
-源码：[`src/algorithms/Parameter_Estimation/tools/paper_dynamics.py:135–142`](src/algorithms/Parameter_Estimation/tools/paper_dynamics.py#L135-L142)
+源码：[`src/algorithms/parameter_estimation/tools/paper_dynamics.py:135–142`](../src/algorithms/parameter_estimation/tools/paper_dynamics.py#L135-L142)
 
 ```python
     self.J[i] = J @ E
     self.omega[i] = self.jac @ d.qvel
     self.acc[i] = J @ qddot_r + self.djac[:, self.rows] @ qdot_r
-W = rigid_reference_regressor(d.xmat[self.frames].reshape(-1, 3, 3), self.omega, self.acc,
+Y_inertial = rigid_reference_regressor(d.xmat[self.frames].reshape(-1, 3, 3), self.omega, self.acc,
                       self.gravity_W, self.J @ reference)
-Y = (self.J.transpose(0, 2, 1) @ W).transpose(1, 0, 2).reshape(10, -1)
+Y = (self.J.transpose(0, 2, 1) @ Y_inertial).transpose(1, 0, 2).reshape(10, -1)
 known_bodies, armature = self.known_dynamics.evaluate(heading, reference, reference_acc)
 return Y, known_bodies[:, 0] + armature
 ```
 
-源码：[`src/algorithms/Parameter_Estimation/controllers/paper.py:157–164`](src/algorithms/Parameter_Estimation/controllers/paper.py#L157-L164)
+源码：[`src/algorithms/parameter_estimation/controllers/paper.py:157–164`](../src/algorithms/parameter_estimation/controllers/paper.py#L157-L164)
 
 ```python
 s = state.velocity - qr  # (38)
@@ -233,7 +233,7 @@ $$
 
 **代码对应。** `dynamic_model_torque` 将 `Yd @ theta_d` 与模型已知贡献 `known_torque` 相加；后者不是式 (41) 的独立符号。实现式 (28) 时，第一列乘固定的 1，另三列乘待估偏置，故只用 `Y_id[:, 1:]` 更新三个系数；式 (44) 原文没有 `free` 上标。`kr` 使用几何运动学回归的 Frobenius 范数和带下界的分母。默认 $F_{Id,i}=0_m$，前馈及内力参数导数为零，鲁棒项与动力学更新仍工作。
 
-源码：[`src/algorithms/Parameter_Estimation/controllers/paper.py:169–179`](src/algorithms/Parameter_Estimation/controllers/paper.py#L169-L179)
+源码：[`src/algorithms/parameter_estimation/controllers/paper.py:169–179`](../src/algorithms/parameter_estimation/controllers/paper.py#L169-L179)
 
 ```python
 self.internal_target_W = (obs.object_rotation @ self.internal_target.reshape(2, 3).T).T.ravel()
@@ -253,7 +253,7 @@ self.xo += dt * obs.rate
 
 麦轮映射是移植项。令 $K_w$ 为从模型轮系几何生成的 $4\times3$ 轮速矩阵，$\dot\phi=K_w\dot\zeta_b$。虚功给出 $\tau_b=K_w^T\tau_w$；程序用 $\tau_w=(K_w^T)^+\tau_b$ 分配四轮力矩，后七项直接送臂关节。负载求解发生在指令写入之后。
 
-源码：[`src/algorithms/Parameter_Estimation/tools/scene.py:122–126`](src/algorithms/Parameter_Estimation/tools/scene.py#L122-L126)
+源码：[`src/algorithms/parameter_estimation/tools/scene.py:122–126`](../src/algorithms/parameter_estimation/tools/scene.py#L122-L126)
 
 ```python
 tau_wheel = self.force_to_motors @ tau_i[:3]
@@ -271,7 +271,7 @@ $$
 F_{ce,i}=\begin{bmatrix}f_i\\m_i+(p_{e_i}-p_r)\times f_i\end{bmatrix},\qquad F_{I,i}=F_{ce,i}-\tfrac14\sum_{j=1}^4F_{ce,j}.
 $$
 
-源码：[`src/algorithms/Parameter_Estimation/tools/geometry.py:62–70`](src/algorithms/Parameter_Estimation/tools/geometry.py#L62-L70)
+源码：[`src/algorithms/parameter_estimation/tools/geometry.py:62–70`](../src/algorithms/parameter_estimation/tools/geometry.py#L62-L70)
 
 ```python
 def wrench_to_com(wrench, offset):
@@ -285,4 +285,4 @@ def split_com_wrenches(contact_com, shares):
     return resultant, contact_com - shares[:, None] * resultant
 ```
 
-$\sum_i F_{I,i}=0$ 是分解的恒等式，不说明单臂内力接近零。PE 用该量做诊断；[混合方案](Observer_Admittance_PE.md) 还把它送入下一拍的导纳。
+$\sum_i F_{I,i}=0$ 是分解的恒等式，不说明单臂内力接近零。PE 用该量做诊断；[混合方案](theory_observer_admittance_pe.md) 还把它送入下一拍的导纳。

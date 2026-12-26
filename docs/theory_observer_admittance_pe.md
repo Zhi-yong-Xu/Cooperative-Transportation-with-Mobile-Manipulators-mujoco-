@@ -1,11 +1,11 @@
 # Observer_Admittance_PE：期望观测、导纳与能量罐接入 PE 控制
 
-[运行配置](config/Observer_Admittance_PE.yaml) 继承 [Parameter_Estimation.yaml](config/Parameter_Estimation.yaml)。**从期望板轨迹到腕部修正参考用阻抗论文的符号；从腕部误差到执行器用参数辨识论文的符号。** 这是一套混合方案，不是 Zeng 论文完整神经自适应阻抗控制器的复现。
+[运行配置](../config/observer_admittance_pe.yaml) 继承 [parameter_estimation.yaml](../config/parameter_estimation.yaml)。**从期望板轨迹到腕部修正参考用阻抗论文的符号；从腕部误差到执行器用参数辨识论文的符号。** 这是一套混合方案，不是 Zeng 论文完整神经自适应阻抗控制器的复现。
 
 - **Z**：[Distributed Neural Adaptive Impedance Control for Cooperative Manipulation With Unknown Objects](https://doi.org/10.1109/TNNLS.2024.3478215)，取期望观测器、变刚度、能量罐和导纳参考。
 - **R**：[Fully Distributed Cooperation for Networked Uncertain Mobile Manipulators](https://doi.org/10.1109/TRO.2020.2971416)，取实际腕部运动观测、交叉耦合、任务分配的运动学逆解、参数更新和力矩控制。**不使用 R 的轨迹系数分配器**，更不使用 Z 的神经力矩律。
 
-启动：`python main.py --config config/Observer_Admittance_PE.yaml --viewer`。
+启动：`python main.py --config config/observer_admittance_pe.yaml --viewer`。
 
 **同名不等义。** Zeng 写 $\boldsymbol x_{i,e}$，Ren 写 $x_{e,i}$；Zeng 的 $\boldsymbol x_{i,o}$ 是接触点状态，Ren 的 $x_{o,i}$ 是运动观测器状态。在 Z 式中，$\boldsymbol x_r$ 指物体参考点的实际位姿；参考点不必为质心，当前模型才取板心。下文将工程采样和离散积分与原式分列。
 
@@ -48,7 +48,7 @@ $$
 
 **代码对应。** `delta_xva` 是式 (20) 的三行。`desired_observer_error` 却是式 (22) 下方定义的 $\boldsymbol\zeta_{\hat{\boldsymbol x}_{i,d}}=\hat{\boldsymbol x}_{i,d}-\boldsymbol x_d$、$\boldsymbol\zeta_{\hat{\boldsymbol v}_{i,d}}=\hat{\boldsymbol v}_{i,d}-\dot{\boldsymbol x}_d$、$\boldsymbol\zeta_{\hat{\boldsymbol a}_{i,d}}=\hat{\boldsymbol a}_{i,d}-\ddot{\boldsymbol x}_d$，不能把日志量记成 $\boldsymbol\delta$。$\operatorname{sig}^a$ 为逐分量带符号幂。
 
-源码：[`src/algorithms/impedance_reference/observer.py:31–39`](src/algorithms/impedance_reference/observer.py#L31-L39)
+源码：[`src/algorithms/observer_admittance/observer.py:31–39`](../src/algorithms/observer_admittance/observer.py#L31-L39)
 
 ```python
 delta_xva = _delta(self.xva_hat_i_d_W, [xva(n) for n in neighbor_estimates],
@@ -64,7 +64,7 @@ self.k_xva_i += dt * dk_xva
 
 只有 R1 接收真实期望；R2 听 R1、R3 听 R2、R4 听 R1。不要与 **PE 误差耦合图**混用，后者的 R2 还听 R3。各机先读同一拍快照，再推进观测器；本拍名义参考用快照，不用已推进一拍的估计。锚点用初始参考三元组启动，其他节点从零启动。
 
-源码：[`src/algorithms/observer_admittance_pe.py:59–65`](src/algorithms/observer_admittance_pe.py#L59-L65)
+源码：[`src/algorithms/observer_admittance_pe.py:59–65`](../src/algorithms/observer_admittance_pe.py#L59-L65)
 
 ```python
 ref = self.trajectory.sample(self.time)
@@ -86,7 +86,7 @@ $$
 
 **工程实现。** 当前不运行 Z 式 (27)–(28) 的未知偏置估计，而用 `context.offsets` 的标定值。代码先在板对齐辅助腕系生成平移及两阶导数，再作固定安装旋转。辅助系姿态偏移取零，并不意味着 Z 定义的 ${}^{w}\hat{\boldsymbol\eta}_{ri}$ 为零。`rotated_offset` 包含切向和向心加速度：
 
-源码：[`src/algorithms/Parameter_Estimation/observers/paper.py:7–12`](src/algorithms/Parameter_Estimation/observers/paper.py#L7-L12)
+源码：[`src/algorithms/parameter_estimation/observers/paper.py:7–12`](../src/algorithms/parameter_estimation/observers/paper.py#L7-L12)
 
 ```python
 def rotated_offset(eta, rate, acc, offset):
@@ -109,7 +109,7 @@ $$
 
 **本模型特例。** 四个腕部扳手先平移到同一板心，取 $\lambda_i=1/4$，故 $\boldsymbol F_{i,I}=\boldsymbol F_{i,r}-\tfrac14\sum_{j=1}^4\boldsymbol F_{j,r}$。Z 定义 $\boldsymbol F_{i,Ie}=\boldsymbol F_{i,I}-\boldsymbol F_{i,Id}$；代码则用上一求解拍的内扳手减本拍目标，初拍用已求解的初始载荷。`force_time_used` 可核对延迟；延迟不是论文符号定义的一部分。
 
-源码：[`src/algorithms/observer_admittance_pe.py:68–75`](src/algorithms/observer_admittance_pe.py#L68-L75)
+源码：[`src/algorithms/observer_admittance_pe.py:68–75`](../src/algorithms/observer_admittance_pe.py#L68-L75)
 
 ```python
 targets = np.stack([(o.object_rotation @ n.internal_target.reshape(2,3).T).T.ravel()
@@ -139,7 +139,7 @@ p_{i,j}&=\tfrac12(\Delta x_{i,j})^2\operatorname{Proj}(\Gamma_{F,ij}|F_{ij,Ie}\D
 \end{aligned}
 $$
 
-源码：[`src/algorithms/impedance_reference/admittance.py:36–44`](src/algorithms/impedance_reference/admittance.py#L36-L44)
+源码：[`src/algorithms/observer_admittance/admittance.py:36–44`](../src/algorithms/observer_admittance/admittance.py#L36-L44)
 
 ```python
 B_3_i = 2. * np.sqrt(self.M_3_i * self.K_3_i)  # (34)
@@ -164,7 +164,7 @@ V_{2I,i}&=\tfrac12\Delta\dot{\boldsymbol x}_i^T\boldsymbol M_{3,i}\Delta\dot{\bo
 \end{aligned}
 $$
 
-源码：[`src/algorithms/impedance_reference/admittance.py:45–48`](src/algorithms/impedance_reference/admittance.py#L45-L48)
+源码：[`src/algorithms/observer_admittance/admittance.py:45–48`](../src/algorithms/observer_admittance/admittance.py#L45-L48)
 
 ```python
 recovery = self.mu_i * (B_3_i @ Delta_dx_i**2)
@@ -173,7 +173,7 @@ delta1_i = not (dh_ek > 0. and self.h_i >= self.h_max)  # (43)
 self.dh_i = float(delta1_i * dh_ek)  # (42)
 ```
 
-式 (44) 的总储能为 $V_{2I}=\sum_{i=1}^{\aleph}V_{2I,i}$，原文用带横划的 $\hbar_{i,t}$ 表示第 $i$ 只罐的能量，而非均值或估计量。`storage` 只对应本臂 $V_{2I,i}$；实际运行的罐状态是 `h_i`。MK40 的对角元依次为（此处 `diag` 表示取对角元）：$\operatorname{diag}(\boldsymbol M_{3,i})=(12.8,12.8,12.8,36,36,36)$，$\operatorname{diag}(\boldsymbol K_{3,i}(0))=(880,880,1080,1600,1600,1600)$；每臂 $\hbar_{i,t}(0)=10$，门限为 1、100，$\mu_i=0.05$。40 指**虚拟惯量和初始刚度**相对早期基值的倍率，不是 PE 力矩或惯参更新增益。刚度和罐用显式 Euler 更新，没有对下一拍状态硬截断。
+式 (44) 的总储能为 $V_{2I}=\sum_{i=1}^{\aleph}V_{2I,i}$，原文用带横划的 $\hbar_{i,t}$ 表示第 $i$ 只罐的能量，而非均值或估计量。`storage` 只对应本臂 $V_{2I,i}$；实际运行的罐状态是 `h_i`。当前配置的对角元依次为（此处 `diag` 表示取对角元）：$\operatorname{diag}(\boldsymbol M_{3,i})=(12.8,12.8,12.8,36,36,36)$，$\operatorname{diag}(\boldsymbol K_{3,i}(0))=(880,880,1080,1600,1600,1600)$；每臂 $\hbar_{i,t}(0)=10$，门限为 1、100，$\mu_i=0.05$。这是配置中的实际数值，不是未定义的方案缩写或统一倍率。刚度和罐用显式 Euler 更新，没有对下一拍状态硬截断。
 
 ## 5. 从力到修正参考——Z 式 (49)，不是再施加一份力矩
 
@@ -189,7 +189,7 @@ $$
 a^+=(M+TB+T^2K)^{-1}\big[M\ddot{\hat{\boldsymbol x}}_{i,ed}-\boldsymbol F_{i,Ie}+B(\dot{\hat{\boldsymbol x}}_{i,ed}-v)+K(\hat{\boldsymbol x}_{i,ed}-x-Tv)\big].
 $$
 
-源码：[`src/algorithms/impedance_reference/admittance.py:54–62`](src/algorithms/impedance_reference/admittance.py#L54-L62)
+源码：[`src/algorithms/observer_admittance/admittance.py:54–62`](../src/algorithms/observer_admittance/admittance.py#L54-L62)
 
 ```python
 K, B, M = self.K_3_i, B_3_i, self.M_3_i
@@ -209,7 +209,7 @@ return PoseReference(self.x_ic_W, self.dx_ic_W, a)
 
 `ObserverAdmittancePE` 只替换参考层和测力缓存；父类将 `wrist` 转换为安装腕系参考，把 `aux` 原样交给底盘次任务，再对两者调用同一个 `PaperNode`：
 
-源码：[`src/algorithms/Parameter_Estimation/scenario.py:93–103`](src/algorithms/Parameter_Estimation/scenario.py#L93-L103)
+源码：[`src/algorithms/parameter_estimation/scenario.py:93–103`](../src/algorithms/parameter_estimation/scenario.py#L93-L103)
 
 ```python
 def couple(values, own, i):
@@ -243,7 +243,7 @@ $$
 
 **代码对应。** 两入口调用同一 `PaperNode.torque`。`known_torque` 是本模型拆出的已知贡献，不是 R 式 (41) 单列的一项；$10\times90$ 也是本模型的回归维度，不是论文对所有机构的定义。
 
-源码：[`src/algorithms/Parameter_Estimation/controllers/paper.py:169–178`](src/algorithms/Parameter_Estimation/controllers/paper.py#L169-L178)
+源码：[`src/algorithms/parameter_estimation/controllers/paper.py:169–178`](../src/algorithms/parameter_estimation/controllers/paper.py#L169-L178)
 
 ```python
 self.internal_target_W = (obs.object_rotation @ self.internal_target.reshape(2, 3).T).T.ravel()
@@ -258,4 +258,4 @@ self.theta_d += dt * dd
 self.theta_k += dt * obs.kinematic_theta_rate
 ```
 
-动力学梯度由 $Y_{d,i}^Ts_i$ 驱动；工具偏置与内力映射仍走 R 式 (43)、(44)。**Z 的 $\boldsymbol F_{i,Ie}$ 直接改变上游腕部参考，不是 $\tau_{I,i}$ 本身，也不直接驱动惯参更新。** [原 PE 文档](Parameter_Estimation.md) 第 3–6 节给出分配投影的加速度导数、惯参逐块构造和四轮映射。Z 的未知抓取估计及其独立运动学、神经力矩控制器不在当前闭环中。
+动力学梯度由 $Y_{d,i}^Ts_i$ 驱动；工具偏置与内力映射仍走 R 式 (43)、(44)。**Z 的 $\boldsymbol F_{i,Ie}$ 直接改变上游腕部参考，不是 $\tau_{I,i}$ 本身，也不直接驱动惯参更新。** [原 PE 文档](theory_parameter_estimation.md) 第 3–6 节给出分配投影的加速度导数、惯参逐块构造和四轮映射。Z 的未知抓取估计及其独立运动学、神经力矩控制器不在当前闭环中。

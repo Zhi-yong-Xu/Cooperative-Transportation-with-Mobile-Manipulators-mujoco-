@@ -1,6 +1,6 @@
 # 论文方案：分布式自适应参数辨识。公共配置先合并，本文件只覆盖方案设置。
 extends: [base.yaml, shared_transport.yaml]
-name: Parameter_Estimation
+name: parameter_estimation
 algorithm:
   type: parameter_estimation
 

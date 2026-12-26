@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="585" viewBox="0 0 1240 585" role="img" aria-labelledby="title description">
+<title id="title">MRCT cooperative transportation control architecture</title>
+<desc id="description">Two paper-based reference branches feed a shared prioritized motion controller and parameter-estimation torque controller, then four mecanum mobile manipulators. Measured internal wrench feeds the admittance branch on the next simulation step.</desc>
+<defs>
+  <marker id="arrow" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0L9 4L0 8Z" fill="#416278"/></marker>
+  <marker id="feedback" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0 0L9 4L0 8Z" fill="#c05b35"/></marker>
+  <style>
+    .bg{fill:#f5f8fb}.card{stroke-width:1.5;rx:14}.common{fill:#eef2f6;stroke:#a5b5c1}.pe{fill:#e7f1fb;stroke:#5290b5}.hy{fill:#fff1e5;stroke:#d48a43}.shared{fill:#eaf4ee;stroke:#559573}.plant{fill:#e8ebfa;stroke:#777cb5}.feedbackBox{fill:#fff8e9;stroke:#cc9a43}.title{font:700 23px 'Segoe UI',Arial,sans-serif;fill:#173047}.head{font:700 18px 'Segoe UI',Arial,sans-serif;fill:#173047}.body{font:15px 'Segoe UI',Arial,sans-serif;fill:#29495e}.small{font:13px 'Segoe UI',Arial,sans-serif;fill:#49677a}.arrow{fill:none;stroke:#416278;stroke-width:2.4;marker-end:url(#arrow)}.dash{fill:none;stroke:#c05b35;stroke-width:2.2;stroke-dasharray:7 6;marker-end:url(#feedback)}
+  </style>
+</defs>
+<rect class="bg" width="1240" height="585" rx="18"/>
+<text x="34" y="42" class="title">Four-robot cooperative transportation in MuJoCo</text>
+<text x="34" y="66" class="small">Common planar Mecanum chassis (x, y, yaw) + 7-DoF arm per robot; shared PE motion and torque controller</text>
+
+<rect class="card common" x="430" y="86" width="380" height="70"/>
+<text x="620" y="115" text-anchor="middle" class="head">Desired board trajectory</text>
+<text x="620" y="139" text-anchor="middle" class="small">pose, velocity, acceleration (6D)</text>
+
+<rect class="card pe" x="38" y="188" width="555" height="126"/>
+<text x="62" y="218" class="head">A · Distributed parameter-estimation reference</text>
+<text x="62" y="247" class="body">Ren formation / trajectory-coefficient allocation</text>
+<text x="62" y="273" class="body">four nominal grasp references → wrist + planar-base references</text>
+<text x="62" y="297" class="small">measured internal wrench: diagnosis and PE torque terms, not admittance input</text>
+
+<rect class="card hy" x="647" y="188" width="555" height="126"/>
+<text x="671" y="218" class="head">B · Desired observer + admittance + energy tank</text>
+<text x="671" y="247" class="body">distributed board reference observer → nominal grasp references</text>
+<text x="671" y="273" class="body">internal-wrench error → variable-stiffness 6D admittance</text>
+<text x="671" y="297" class="small">admittance corrects wrist reference; base keeps the nominal planar reference</text>
+
+<path class="arrow" d="M525 156L355 185"/><path class="arrow" d="M715 156L885 185"/>
+
+<rect class="card shared" x="38" y="346" width="1164" height="92"/>
+<text x="64" y="376" class="head">Shared prioritized motion allocation (10 reduced velocity coordinates per robot)</text>
+<text x="64" y="405" class="body">1. cooperative wrist tracking   →   2. collision avoidance in the wrist-task null space   →   3. planar base tracking</text>
+<path class="arrow" d="M315 314L315 343"/><path class="arrow" d="M925 314L925 343"/>
+
+<rect class="card shared" x="38" y="466" width="700" height="86"/>
+<text x="62" y="495" class="head">Shared Ren parameter-estimation torque controller</text>
+<text x="62" y="522" class="body">10 × 90 inertial regressor + feedback + desired internal-wrench term</text>
+<text x="62" y="543" class="small">online update: chassis + 7 arm links + transported board (10 parameters per body)</text>
+
+<rect class="card plant" x="790" y="466" width="412" height="86"/>
+<text x="816" y="495" class="head">MuJoCo plant and sensors</text>
+<text x="816" y="522" class="body">4 Mecanum bases + 4 Panda arms + board</text>
+<text x="816" y="543" class="small">wheel-dual mapping + 7 joint torques per arm</text>
+<path class="arrow" d="M620 438L420 463"/><path class="arrow" d="M738 509L787 509"/>
+
+<path class="dash" d="M1100 468C1187 426 1188 344 1100 318"/>
+<text x="1130" y="398" class="small" transform="rotate(-90 1130 398)">previous-step measured internal wrench</text>
+</svg>

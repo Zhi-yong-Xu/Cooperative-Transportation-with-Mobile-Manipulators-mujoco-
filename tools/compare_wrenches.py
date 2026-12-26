@@ -24,9 +24,9 @@ def read_run(directory, expected):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('pe', type=Path, help='Parameter_Estimation run directory')
-    parser.add_argument('hybrid', type=Path, help='Observer_Admittance_PE run directory')
-    parser.add_argument('--output', type=Path, default=Path('results/internal-wrench-6x2.png'))
+    parser.add_argument('pe', type=Path, help='parameter_estimation run directory')
+    parser.add_argument('hybrid', type=Path, help='observer_admittance_pe run directory')
+    parser.add_argument('--output', type=Path, default=Path('results/internal_wrench_comparison.png'))
     args = parser.parse_args()
     if args.output.suffix.lower() != '.png':
         parser.error('--output must be a .png file')
@@ -40,7 +40,7 @@ def main():
     import matplotlib.pyplot as plt
 
     fig, axes = plt.subplots(6, 2, figsize=(13, 15), sharex=True, sharey='row', layout='constrained')
-    for col, ((time, wrench), title) in enumerate(zip(runs, ('Parameter Estimation', 'Observer + Admittance / PE'))):
+    for col, ((time, wrench), title) in enumerate(zip(runs, ('Parameter estimation', 'Observer + admittance + PE torque control'))):
         axes[0, col].set_title(title)
         axes[-1, col].set_xlabel('Time [s]')
         for row, component in enumerate(('Fx', 'Fy', 'Fz', 'Mx', 'My', 'Mz')):

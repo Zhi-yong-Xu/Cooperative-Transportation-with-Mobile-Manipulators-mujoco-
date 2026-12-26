@@ -18,7 +18,7 @@ from src.registry import algorithm_registry
 from src.simulation import Simulator
 
 
-SCHEMES = ('Parameter_Estimation', 'Observer_Admittance_PE')
+SCHEMES = ('parameter_estimation', 'observer_admittance_pe')
 
 
 def build(name, **options):
@@ -28,7 +28,7 @@ def build(name, **options):
 class PaperEntryTests(unittest.TestCase):
     def test_cli_overrides_are_opt_in(self):
         defaults = parse_args([])
-        self.assertEqual(defaults.config, ROOT / 'config' / 'Parameter_Estimation.yaml')
+        self.assertEqual(defaults.config, ROOT / 'config' / 'parameter_estimation.yaml')
         self.assertIsNone(defaults.viewer)
         self.assertIsNone(defaults.plots)
         for flag in ('viewer', 'plots'):
@@ -146,7 +146,7 @@ class PaperEntryTests(unittest.TestCase):
                 self.assertFalse(np.any(alg.clearance.margin_is_lower_bound))
                 self.assertGreaterEqual(np.linalg.norm(alg.clearance.xi), 0.)
                 coordinate_maps = np.tile(np.eye(10), (4, 1, 1))
-                from src.algorithms.Parameter_Estimation.tools.geometry import rz
+                from src.algorithms.parameter_estimation.tools.geometry import rz
                 for i, state in enumerate([r.read_state(read_weld=False) for r in alg.robots]):
                     coordinate_maps[i, :2, :2] = rz(state.heading)[:2, :2]
                 analytic = float(alg.clearance.gradient[0, 8])
@@ -171,7 +171,7 @@ class PaperEntryTests(unittest.TestCase):
 
     def test_weld_load_on_rotated_free_payload_matches_wrist_measurement(self):
         from weld_oracle import shift_wrenches, weld_wrenches
-        sim = build('Parameter_Estimation')
+        sim = build('parameter_estimation')
         m, d = sim.model, sim.data
         body = m.body('grasped_object').id
         adr = m.jnt_qposadr[m.body_jntadr[body]]
@@ -205,7 +205,7 @@ class PaperEntryTests(unittest.TestCase):
         <geom type="sphere" size=".1"/></body>{dummies}</body></worldbody></mujoco>"""
         m = mujoco.MjModel.from_xml_string(xml)
         d = mujoco.MjData(m)
-        ca_cfg = load_config(ROOT / 'config' / 'Parameter_Estimation.yaml')['collision_avoidance']
+        ca_cfg = load_config(ROOT / 'config' / 'parameter_estimation.yaml')['collision_avoidance']
         ca_cfg['pair_safe_m'] = {'self_arm': .1, 'base_arm': .1, 'payload': .1, 'robot_robot': .1}
         ca_cfg['pair_activation_m'] = {'self_arm': .2, 'base_arm': .2,
                                        'payload': .2, 'robot_robot': .2}
@@ -242,7 +242,7 @@ class PaperEntryTests(unittest.TestCase):
         m = mujoco.MjModel.from_xml_string(xml)
         d = mujoco.MjData(m)
         ca = ClearanceTask(m, [SimpleNamespace(columns=np.arange(10))],
-                           load_config(ROOT / 'config' / 'Parameter_Estimation.yaml')['collision_avoidance'])
+                           load_config(ROOT / 'config' / 'parameter_estimation.yaml')['collision_avoidance'])
         T = np.eye(10)[None]
         T[0, :2, :2] = [[0., -1.], [1., 0.]]  # body frame yaw = 90 degrees
         mujoco.mj_forward(m, d)

@@ -1,6 +1,5 @@
-# MK40: change only the reference layer relative to the PE controller.
-extends: Parameter_Estimation.yaml
-name: Observer_Admittance_PE
+extends: parameter_estimation.yaml
+name: observer_admittance_pe
 algorithm:
   type: observer_admittance_pe
 # This graph is for the IC trajectory observer only; PE coupling retains its own graph.

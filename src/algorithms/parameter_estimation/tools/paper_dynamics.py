@@ -48,9 +48,9 @@ def rigid_reference_regressor(R_W_b, V_W, A_ref_W, g_W, V_ref_W):
     Iv = np.einsum('kij,...j->...ik', _SPATIAL_BASIS, v)
     Ivr = np.einsum('kij,...j->...ik', _SPATIAL_BASIS, vr)
     effective_a = ar + .5 * (X @ vr[..., None])[..., 0]
-    W = (np.einsum('kij,...j->...ik', _SPATIAL_BASIS, effective_a)
+    Y_inertial = (np.einsum('kij,...j->...ik', _SPATIAL_BASIS, effective_a)
          - .5 * (X.swapaxes(-1, -2) @ Ivr + Xr.swapaxes(-1, -2) @ Iv))
-    return np.concatenate((R_W_b @ W[..., :3, :], R_W_b @ W[..., 3:, :]), axis=-2)
+    return np.concatenate((R_W_b @ Y_inertial[..., :3, :], R_W_b @ Y_inertial[..., 3:, :]), axis=-2)
 
 
 def body_parameters(model, bodies, *, transforms=None):
@@ -119,7 +119,7 @@ class PaperRobotRegressor:
                 self.jac[3:] @ d.qvel, E_dot[:3])
 
     def evaluate(self, heading, reference, reference_acc):
-        """Return 10×80 unknown inertial columns and the known wheel/hand/armature effort.
+        """Return the 10×80 chassis/arm inertial block and the known wheel/hand/armature effort.
 
         Use measured q, qdot and reference nu_r, nu_dot_r, never measured forces or qacc.
         """
