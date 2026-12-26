@@ -1,0 +1,34 @@
+simulation:
+  duration: null
+  viewer: false
+  render_hz: 30
+  realtime: false
+logging:
+  output: results
+  sample_every: 4
+  plots: true
+  show_plots: false
+collision_avoidance:
+  enabled: true
+  # Pair-dependent margins: the 5/7 link gap in the initial grasp is about 20 mm,
+  # so a single 45 mm margin would permanently occupy the minimum-rho task.
+  safe_m: 0.005
+  pair_safe_m:
+    self_arm: 0.010
+    base_arm: 0.010
+    payload: 0.020
+    robot_robot: 0.030
+  wheel_ground_safe_m: 0.0005
+  finger_closure_safe_m: 0.0005
+  activation_m: 0.060
+  pair_activation_m:
+    self_arm: 0.010
+    base_arm: 0.025
+    payload: 0.040
+    robot_robot: 0.040
+  gain: 2.0
+  filter_k1: 8.0
+  filter_k2: 2.0
+  filter_alpha: 0.8
+  filter_beta: 1.5
+

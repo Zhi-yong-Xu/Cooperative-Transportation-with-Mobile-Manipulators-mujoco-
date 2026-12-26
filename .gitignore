@@ -1,0 +1,17 @@
+# 数据、缓存与本机环境
+/results/
+/result/
+/mrct_result*/
+*.npz
+MUJOCO_LOG.TXT
+*.log
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.venv/
+.env
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

@@ -1,0 +1,13 @@
+# Shared reference: absolute 0.975 m from t=0, independent of grasp configuration.
+simulation:
+  model: model/scene_mecanum_panda.xml
+trajectory:
+  kind: paper
+  duration: 30.0
+  align_initial_pose: true
+  base_height_m: 0.65
+  height_scale: 1.5
+  yaw_amplitude_rad: 0.2
+
+logging:
+  snapshot_times_s: [0, 5, 10, 15, 20, 25, 30]

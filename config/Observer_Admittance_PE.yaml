@@ -1,0 +1,28 @@
+# MK40: change only the reference layer relative to the PE controller.
+extends: Parameter_Estimation.yaml
+name: Observer_Admittance_PE
+algorithm:
+  type: observer_admittance_pe
+# This graph is for the IC trajectory observer only; PE coupling retains its own graph.
+reference_observer:
+  pinned: [true, false, false, false]
+  neighbors: [[], [1], [2], [1]]
+desired_observer:
+  exponents: [0.8, 0.8, 0.8]
+  gain_initial: [220, 35, 4.5]
+  gain_upper: [500, 50, 35]
+  gamma:
+    - [1, 1, 1, 1, 1, 1]
+    - [1, 1, 1, 1, 1, 1]
+    - [1, 1, 1, 1, 1, 1]
+admittance:
+  mass: [12.8, 12.8, 12.8, 36, 36, 36]
+  stiffness_initial: [880, 880, 1080, 1600, 1600, 1600]
+  stiffness_lower: [1, 1, 1, 1, 1, 1]
+  stiffness_upper: [10000, 10000, 10000, 10000, 10000, 10000]
+  gamma_force: [0.1, 0.1, 0.1, 0.1, 0.1, 0.1]
+  power_threshold: [5, 5, 5, 5, 5, 5]
+  recovery: 0.05
+  energy_initial: 10.0
+  energy_min: 1.0
+  energy_max: 100.0

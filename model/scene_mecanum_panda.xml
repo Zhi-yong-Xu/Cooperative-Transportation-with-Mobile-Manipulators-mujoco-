@@ -1,0 +1,74 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mujoco model="four_summit_panda">
+  <compiler angle="radian" eulerseq="XYZ" meshdir="./meshes/" />
+  <statistic meansize="0.767828" extent="17.3945" center="-1.30273 -0.281443 0.819464" />
+  <option timestep="0.001" integrator="implicitfast" solver="Newton" iterations="100" />
+
+  <asset>
+    
+    <model name="summit_panda" file="summit_xls_mecanum.xml" />
+    <texture type="2d" name="texplane" builtin="checker" rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3" width="512" height="512" />
+    <material name="MatGnd" texture="texplane" texuniform="true" reflectance="0.5" />
+  </asset>
+
+  <include file="grasp_obj.xml" />
+  <worldbody>
+    <!-- <body name="rpy_check" pos="0 0 1" euler="0.1 0.2 0.3"/> -->
+    <!-- Fixed-height bases need compliant tire support. At grasp_init the roller
+         overlap is 2.052 mm, the wheel hub remains 1.8 mm above the floor.
+         Ground-only contact softness gives approximately static wheel loads. -->
+    <geom name="ground" size="100 100 2" pos="0 0 -0.0038" type="plane" material="MatGnd"
+          priority="1" solref="0.0475 1" solimp="0.8 0.8 0.001 0.5 2" />
+    <light pos="0.9 0.9 2.5" dir="-0.320815 -0.320815 -0.891154" directional="true" />
+
+    
+
+    <frame pos="0 -1.44 0">
+      <attach model="summit_panda" body="base_footprint" prefix="robot1/" />
+    </frame>
+    <frame pos="1.44 0 0">
+      <attach model="summit_panda" body="base_footprint" prefix="robot2/" />
+    </frame>
+    <frame pos="0 1.44 0">
+      <attach model="summit_panda" body="base_footprint" prefix="robot3/" />
+    </frame>
+    <frame pos="-1.44 0 0">
+      <attach model="summit_panda" body="base_footprint" prefix="robot4/" />
+    </frame>
+  </worldbody>
+
+  <!-- The site welds carry the grasp. Disable the overlapping palm/plate
+       contacts to avoid loading those same grasps through the palm meshes. -->
+  <contact>
+    <exclude body1="grasped_object" body2="robot1/panda_link8"/>
+    <exclude body1="grasped_object" body2="robot1/panda_hand"/>
+    <exclude body1="grasped_object" body2="robot1/panda_leftfinger"/>
+    <exclude body1="grasped_object" body2="robot1/panda_rightfinger"/>
+    <exclude body1="grasped_object" body2="robot2/panda_link8"/>
+    <exclude body1="grasped_object" body2="robot2/panda_hand"/>
+    <exclude body1="grasped_object" body2="robot2/panda_leftfinger"/>
+    <exclude body1="grasped_object" body2="robot2/panda_rightfinger"/>
+    <exclude body1="grasped_object" body2="robot3/panda_link8"/>
+    <exclude body1="grasped_object" body2="robot3/panda_hand"/>
+    <exclude body1="grasped_object" body2="robot3/panda_leftfinger"/>
+    <exclude body1="grasped_object" body2="robot3/panda_rightfinger"/>
+    <exclude body1="grasped_object" body2="robot4/panda_link8"/>
+    <exclude body1="grasped_object" body2="robot4/panda_hand"/>
+    <exclude body1="grasped_object" body2="robot4/panda_leftfinger"/>
+    <exclude body1="grasped_object" body2="robot4/panda_rightfinger"/>
+  </contact>
+  <equality>
+      <weld site1="grasp_r1" site2="robot1/end_effector_frame" active="true" solref="0.02 1" />
+      <weld site1="grasp_r2" site2="robot2/end_effector_frame" active="true" solref="0.02 1" />
+      <weld site1="grasp_r3" site2="robot3/end_effector_frame" active="true" solref="0.02 1" />
+      <weld site1="grasp_r4" site2="robot4/end_effector_frame" active="true" solref="0.02 1" />
+      
+  </equality>
+
+  <keyframe>
+    <!-- Common elbow-up IK branch at the four original grasp sockets (radius 1.44 m). -->
+    <!-- Offline IK: four bases 1.44 m from the board centre; wrists match the fixed grasp sites. -->
+    <key name="grasp_init" qpos="0 0 0.65000000000000002 1 0 0 0 0 0 1.5707963267948966 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -0.034853354023600132 0.28624508082131184 0.030245468401248466 -2.8052632114731555 3.1357513251771074 1.6210535342704055 2.3479490850362259 0.040000000000000001 0.040000000000000001 0 0 3.1415926535897931 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -0.034853354023600132 0.28624508082131184 0.030245468401248466 -2.8052632114731555 3.1357513251771074 1.6210535342704055 2.3479490850362259 0.040000000000000001 0.040000000000000001 0 0 -1.5707963267948966 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -0.034853354023600132 0.28624508082131184 0.030245468401248466 -2.8052632114731555 3.1357513251771074 1.6210535342704055 2.3479490850362259 0.040000000000000001 0.040000000000000001 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -0.034853354023600132 0.28624508082131184 0.030245468401248466 -2.8052632114731555 3.1357513251771074 1.6210535342704055 2.3479490850362259 0.040000000000000001 0.040000000000000001" />
+  </keyframe>
+
+</mujoco>

@@ -1,0 +1,50 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mujoco model="grasped_object">
+  <compiler angle="radian" />
+
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" width="2048" height="2048"
+             rgb1="0.4 0.6 0.8" rgb2="0.4 0.7 0.98" />
+    <material name="grid" texture="grid" texrepeat="8 8" reflectance="0.2" />
+  </asset>
+
+  <worldbody>
+    <!-- <geom name="floor" type="plane" size="50 50 0.1"
+          material="grid" condim="3" friction="2.0 0.005 0.0001" />
+    <light directional="true" diffuse="0.5 0.5 0.5" specular="0.3 0.3 0.3"
+           pos="0 0 4" dir="0 0 -1" /> -->
+
+    <!-- ================= 被抓取物体 ================= -->
+    <body name="grasped_object" pos="0 0 0.65">
+      <joint name="obj_free_joint" type="free" />
+
+      <geom name="glass_collision" type="box" size="1.0 1.0 0.005" mass="10.0"
+            rgba="0.75 0.88 0.96 0.45" group="0"
+            condim="4"
+            friction="1.0 0.005 0.0001" margin="0.005" gap="0.001" />
+
+      <!-- ============ 抓取点 Site（来自原 equality/weld relpose） ============ -->
+
+      <!-- r1: -Y 侧 -->
+      <site name="grasp_r1"  pos="0.00 -0.96  0.0"
+            quat="0 0 0.70710678 0.70710678"
+            size="0.02" rgba="1 0 0 1"/>
+
+      <!-- r2: +X 侧 -->
+      <site name="grasp_r2"  pos="0.96  0.00  0.0"
+            quat="0.5 0.5 -0.5 -0.5"
+            size="0.02" rgba="0 1 0 1"/>
+
+      <!-- r3: +Y 侧 -->
+      <site name="grasp_r3"  pos="0.00  0.96  0.0"
+            quat="0.70710678 0.70710678 0 0"
+            size="0.02" rgba="0 0 1 1"/>
+
+      <!-- r4: -X 侧 -->
+      <site name="grasp_r4"  pos="-0.96  0.00  0.0"
+            quat="0.5 0.5 0.5 0.5"
+            size="0.02" rgba="1 1 0 1"/>
+    </body>
+  </worldbody>
+
+</mujoco>
