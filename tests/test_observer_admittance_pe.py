@@ -23,8 +23,16 @@ def build(name):return Simulator(load_config(ROOT/'config'/f'{name}.yaml',viewer
 class HybridTests(unittest.TestCase):
     def test_contract_and_donor_parameters(self):
         pe,hy=[load_config(ROOT/'config'/f'{n}.yaml') for n in ('parameter_estimation','observer_admittance_pe')]
-        for k in ('communication','plant','collision_avoidance','actuation','simulation','parameter_estimation','trajectory'):
+        for k in ('communication','plant','collision_avoidance','actuation','simulation','trajectory'):
             self.assertEqual(hy[k],pe[k],k)
+        p, h = (cfg['parameter_estimation'] for cfg in (pe, hy))
+        # Equal laws and uncertain priors; branch-specific feedback tuning is allowed.
+        feedback = {'kv', 'ks', 'tracking_gain', 'cross_coupling_gain', 'krc', 'mu'}
+        self.assertEqual({k:v for k,v in p.items() if k not in feedback},
+                         {k:v for k,v in h.items() if k not in feedback})
+        self.assertEqual(h['kv'][3:], p['kv'][3:])
+        self.assertEqual(h['kv'][:3], [3200,3200,650])
+        self.assertEqual(h['tracking_gain'], [38,38,20,18,18,28])
         self.assertEqual(hy['admittance']['mass'], [12.8]*3 + [36]*3)
         self.assertEqual(hy['admittance']['stiffness_initial'], [880,880,1080,1600,1600,1600])
         sim=build('observer_admittance_pe');alg=sim.algorithm

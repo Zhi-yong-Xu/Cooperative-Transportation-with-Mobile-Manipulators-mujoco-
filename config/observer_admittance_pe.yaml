@@ -1,7 +1,13 @@
-extends: parameter_estimation.yaml
+extends: shared_pe.yaml
 name: observer_admittance_pe
 algorithm:
   type: observer_admittance_pe
+# Same PE law, independent gains for admittance-corrected wrist commands.
+parameter_estimation:
+  kv: [3200, 3200, 650, 17, 18, 14, 10, 3, 2, 0.55]
+  tracking_gain: [38, 38, 20, 18, 18, 28]
+  ks: [80, 80, 100, 0.3, 0.3, 0.3]
+  cross_coupling_gain: 0.7
 # This graph is for the IC trajectory observer only; PE coupling retains its own graph.
 reference_observer:
   pinned: [true, false, false, false]

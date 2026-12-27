@@ -1,68 +1,14 @@
-# 论文方案：分布式自适应参数辨识。公共配置先合并，本文件只覆盖方案设置。
-extends: [base.yaml, shared_transport.yaml]
+# Four distributed reference-coefficient estimators feed the PE torque loop.
+extends: shared_pe.yaml
 name: parameter_estimation
 algorithm:
   type: parameter_estimation
-
 parameter_estimation:
-  allocation_gain: 490
-  allocation_basis_gain: 0.65
-  alpha: 18.0
-  ko: [1, 1, 1, 1, 1, 1]
-  cross_coupling_gain: 0.7
-  lambda_max: 0.15
-  delta: 0.15
-  subtask_gain: 3.5
-  tracking_gain: [22, 22, 8, 18, 18, 20]
-  ks: [5, 5, 6, 0.3, 0.3, 0.3]
-  kv: [500, 500, 165, 17, 18, 14, 10, 3, 2, 0.55]
-  krc: 1.5
-  mu: 0.02
-  robot_inertia_initial_scale: 0.9
-  payload_theta_initial: [8.0, 0, 0, 0, 2.67, 2.67, 5.33, 0, 0, 0]
-  gamma_chassis: [0.02, 0.0002, 0.0002, 0.0002, 2.0e-05, 2.0e-05, 2.0e-05, 2.0e-05,
-    2.0e-05, 2.0e-05]
-  gamma_link: [0.002, 0.0002, 0.0002, 0.0002, 2.0e-05, 2.0e-05, 2.0e-05, 2.0e-05,
-    2.0e-05, 2.0e-05]
-  gamma_payload: [0.15, 0.0005, 0.0005, 0.0005, 0.0005, 0.0005, 0.0005, 0.0003, 0.0003,
-    0.0003]
-  theta_k_initial_m: [0.02, -0.02, 0.03]
-  gamma_k: [0.25, 0.25, 0.25]
-  internal_wrench_target_object:
-  - [0, 0, 0, 0, 0, 0]
-  - [0, 0, 0, 0, 0, 0]
-  - [0, 0, 0, 0, 0, 0]
-  - [0, 0, 0, 0, 0, 0]
-  theta_id_initial_m: [0.0, 0.0, 0.0]
-  gamma_id: [0.005, 0.005, 0.005]
-simulation:
-  control_every_steps: 1
-plant:
-  roller_damping: 0.004
-  payload_mass_kg: 12.0
-  payload_yaw_inertia_scale: 1.15
-  robot_inertia_scales:
-  - [0.94, 1.08, 0.93, 1.08]
-  - [1.08, 0.96, 1.06, 0.94]
-  - [0.98, 1.1, 1.1, 0.92]
-  - [1.12, 0.93, 0.95, 1.1]
-  load_fractions: [0.25, 0.25, 0.25, 0.25]
-  weld_torquescale_m: 3.0
-  weld_solref: [0.02, 1.0]
-  weld_solimp: [0.9, 0.95, 0.001, 0.5, 2.0]
-actuation:
-  finger_force: 0.15
-communication:
-  neighbors:
-  - []
-  - [1, 3]
-  - [2]
-  - [1]
-  leader: 1
-
-collision_avoidance:
-  pair_safe_m:
-    payload: 0.04
-  pair_activation_m:
-    payload: 0.055
-  gain: 4.0
+  # Directed neighbor-error integral; this is not a plate-position integrator.
+  cross_coupling_gain: 0.02
+  tracking_gain: [60, 60, 14, 18, 18, 20]
+  ks: [120, 120, 28, 0.3, 0.3, 0.3]
+  krc: 2.5
+  mu: 0.004
+  # Body-frame vx, vy, yaw rate, then seven arm joint rates.
+  kv: [3600, 3600, 650, 17, 18, 14, 10, 3, 2, 0.55]

@@ -39,7 +39,7 @@ class Simulator:
         model, data, alg, dt = self.model, self.data, self.algorithm, self.dt
         step = 0
         status = 'completed'
-        recorder = Recorder(self.cfg, self.steps)
+        recorder = Recorder(self.cfg, self.steps, alg.trajectory)
         contacts = ContactAudit(model)
         contacts.observe(data, float(data.time), initial=True)
         render_every = max(1, round(1. / (self.settings['render_hz'] * dt)))

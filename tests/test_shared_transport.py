@@ -61,6 +61,40 @@ class SharedTransportTests(unittest.TestCase):
             np.testing.assert_allclose((after.dx_W-prior.dx_W)/(2*h), ref.ddx_W, atol=1e-8)
         self.assertEqual(a.default_duration, b.default_duration)
 
+    def test_parking_clock_and_allocation_basis(self):
+        original = load_config(ROOT/'config/parameter_estimation.yaml')
+        parking = [load_config(ROOT/'config/parking'/f'{name}.yaml')
+                   for name in ('parameter_estimation', 'observer_admittance_pe')]
+        self.assertEqual(parking[0]['trajectory'], parking[1]['trajectory'])
+        for cfg in parking:
+            self.assertEqual(cfg['simulation']['duration'], 52.)
+        home = np.array([-.3, .5, .65, 0., 0., .3])
+        curve, stop = (shared_transport(home, cfg['trajectory']) for cfg in (original, parking[0]))
+        self.assertEqual(stop.end_time, 32.)
+        coeff = np.zeros((4, 6))
+        coeff[0, 0], coeff[1, 0], coeff[2, 1], coeff[3, 5] = .1, .2, 1., .2
+        for t in (0., 10.5, 28.):
+            np.testing.assert_array_equal(stop.sample_arrays(t), curve.sample_arrays(t))
+            np.testing.assert_array_equal(stop.basis(t), curve.basis(t))
+        np.testing.assert_array_equal(stop.sample(32.).x_W, curve.sample(30.).x_W)
+        for t in (32., 32.01, 52.):
+            np.testing.assert_array_equal(stop.sample_arrays(t)[1:], np.zeros((2,6)))
+            np.testing.assert_array_equal(stop.basis(t)[1:], np.zeros((2,4)))
+        last = 28.
+        for t in np.linspace(28., 32., 17):
+            f, df, ddf = stop.basis(t)
+            self.assertGreaterEqual(f[1], last)
+            last = f[1]
+            x, v, a = stop.sample_arrays(t)
+            np.testing.assert_allclose(np.stack([stop.home+f@coeff, df@coeff, ddf@coeff]), [x,v,a], atol=1.e-12)
+            h = 1.e-5
+            left, right = stop.sample_arrays(t-h), stop.sample_arrays(t+h)
+            for k, expected in enumerate((v,a)):
+                np.testing.assert_allclose((right[k]-left[k])/(2*h), expected, atol=1.e-6)
+        for value in (-1., 30., float('nan')):
+            with self.assertRaises(ValueError):
+                shared_transport(home, dict(original['trajectory'], brake_lead_s=value))
+
     def test_both_modes_generate_six_component_plots(self):
         with tempfile.TemporaryDirectory() as tmp:
             for name in ('parameter_estimation', 'observer_admittance_pe'):
@@ -73,6 +107,9 @@ class SharedTransportTests(unittest.TestCase):
                                      'solved_internal_wrench_sum_6d.png'):
                         self.assertTrue((path/filename).is_file())
                     with np.load(path/'internal_wrench_full_rate.npz') as history, np.load(path/'transport.npz') as log:
+                        parts = [log['wrist_rate_'+key] for key in ('sliding','allocation','observer')]
+                        self.assertEqual(parts[0].shape, (len(log['time']),4,6))
+                        np.testing.assert_allclose(sum(parts), log['wrist_rate_residual'], atol=1.e-11)
                         times = history['time']
                         wi = history['internal_wrench']
                         dt = times[1] - times[0]

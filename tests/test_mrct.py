@@ -12,6 +12,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from main import main, parse_args
+from src.analysis import tracking_residual_windows
 from src.config import ROOT, load_config
 from src.contact_audit import ContactAudit
 from src.registry import algorithm_registry
@@ -23,6 +24,28 @@ SCHEMES = ('parameter_estimation', 'observer_admittance_pe')
 
 def build(name, **options):
     return Simulator(load_config(ROOT / 'config' / f'{name}.yaml', **options))
+
+
+class BoardResidualTests(unittest.TestCase):
+    def test_moving_tail_and_fixed_reference_are_distinct(self):
+        t = np.arange(38., step=.25)
+        ref = np.zeros((len(t), 6))
+        ref[:, 0] = np.minimum(t, 30.)
+        pose = ref.copy()
+        pose[:, 0] += np.where(t < 30., -.012, .001)
+        pose[:, 5] += 2. * np.pi - .01
+        log = dict(time=t, pose=pose, reference=ref)
+        self.assertEqual(tracking_residual_windows(log, 30., 3.), {})
+        self.assertEqual(set(tracking_residual_windows(log, 30., 30.)), {'transport_tail'})
+        result = tracking_residual_windows(log, 30., 38. + 5.e-12)
+        self.assertEqual(result['fixed_reference_tail']['samples'], 8)
+        self.assertEqual(result['fixed_reference_last_5s']['samples'], 20)
+        np.testing.assert_allclose(result['fixed_reference_last_5s']['xyz_slope_mm_s'], 0., atol=1.e-12)
+        np.testing.assert_allclose(result['transport_tail']['xyz_signed_mean_mm'], [-12., 0., 0.])
+        self.assertAlmostEqual(result['fixed_reference_tail']['position_mean_norm_mm'], 1.)
+        self.assertAlmostEqual(result['fixed_reference_tail']['rpy_mean_abs_deg'][2], np.rad2deg(.01))
+        ref[t > 30., 1] = t[t > 30.]
+        self.assertNotIn('fixed_reference_tail', tracking_residual_windows(log, 30., 38.))
 
 
 class PaperEntryTests(unittest.TestCase):
@@ -52,6 +75,26 @@ class PaperEntryTests(unittest.TestCase):
                             self.assertEqual(set(a.files), set(b.files))
                             for key in a.files:
                                 np.testing.assert_array_equal(a[key], b[key], err_msg=key)
+
+    def test_stop_peak_uses_post_command_full_rate_loads_and_correct_window(self):
+        with tempfile.TemporaryDirectory() as output:
+            for name in SCHEMES:
+                cfg = load_config(ROOT/'config'/'parking'/f'{name}.yaml', viewer=False, plots=False,
+                                  duration=.08, output=output)
+                cfg['trajectory'].update(duration=.04, brake_lead_s=.01)
+                sim = Simulator(cfg)
+                path, status = sim.run()
+                self.assertEqual(status, 'completed')
+                summary = json.loads((path/'summary.json').read_text('utf-8'))
+                self.assertAlmostEqual(summary['board_pose_residual']['transport_tail']['window_s'][1], .05)
+                audit = summary['braking_and_hold']
+                with np.load(path/'internal_wrench_full_rate.npz') as raw:
+                    mask = raw['time'] >= .03 - 1.e-9
+                    norm = np.linalg.norm(raw['internal_wrench'][mask, :, :3], axis=-1)
+                    step, arm = np.unravel_index(norm.argmax(), norm.shape)
+                    self.assertEqual(audit['force_peak_robot'], arm + 1)
+                    self.assertEqual(audit['force_peak_time_s'], raw['time'][mask][step])
+                    self.assertEqual(audit['peak_single_arm_force_N'], norm[step, arm])
 
     def test_check_config_does_not_write_results(self):
         with tempfile.TemporaryDirectory() as output:

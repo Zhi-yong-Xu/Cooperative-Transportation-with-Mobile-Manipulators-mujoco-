@@ -7,9 +7,53 @@ import numpy as np
 import yaml
 
 
+def tracking_residual_windows(log, trajectory_end, simulated_end):
+    """Signed board residuals on logged samples, separate from whole-run RMS.
+
+    The paper trajectory holds its final pose only *after* trajectory_end.
+    Do not label the moving tail or an incomplete run as a stationary test.
+    """
+    t = np.asarray(log['time'])
+    ref = np.asarray(log['reference'])
+    err = np.asarray(log['pose']) - ref
+    eps = 1.e-9  # MuJoCo accumulates time; reference time uses step * dt.
+    if simulated_end + eps < trajectory_end:
+        return {}
+    windows = [('transport_tail', max(0., trajectory_end - 5.), trajectory_end)]
+    if simulated_end + eps >= trajectory_end + 2.:
+        windows.append(('fixed_reference_tail', simulated_end - 2., simulated_end))
+    if simulated_end + eps >= trajectory_end + 5.:
+        windows.append(('fixed_reference_last_5s', simulated_end - 5., simulated_end))
+    result = {}
+    for name, start, end in windows:
+        use = (t >= start - eps) & (t < end - eps)
+        if np.count_nonzero(use) < 2:
+            continue
+        if name.startswith('fixed_reference') and not np.allclose(ref[use], ref[use][0], atol=1.e-12, rtol=0.):
+            continue
+        xyz = err[use, :3] * 1000.
+        centered_time = t[use] - t[use].mean()
+        drift = centered_time @ xyz / (centered_time @ centered_time)
+        rpy = err[use, 3:]
+        norm = np.linalg.norm(xyz, axis=1)
+        result[name] = dict(window_s=[float(start), float(end)], samples=int(use.sum()),
+                            xyz_signed_mean_mm=xyz.mean(axis=0).tolist(), xyz_slope_mm_s=drift.tolist(),
+                            position_mean_norm_mm=float(norm.mean()), position_peak_norm_mm=float(norm.max()),
+                            rpy_mean_abs_deg=np.rad2deg(np.abs(np.arctan2(np.sin(rpy), np.cos(rpy)))).mean(axis=0).tolist())
+        # Keep the signed per-arm means: averaging opposing arms first can hide a conflict.
+        if 'wrist_rate_residual' in log:
+            terms = {k: log['wrist_rate_' + k][use] for k in ('sliding', 'allocation', 'observer', 'residual')}
+            result[name]['wrist_rate_xyz_mean_by_arm_m_s'] = {
+                k: signals[..., :3].mean(axis=0).tolist() for k, signals in terms.items()}
+            mismatch = terms['residual'] - terms['sliding'] - terms['allocation'] - terms['observer']
+            result[name]['wrist_rate_identity_peak_abs_by_axis'] = np.abs(mismatch).max(axis=(0, 1)).tolist()
+    return result
+
+
 class Recorder:
-    def __init__(self, cfg, steps):
+    def __init__(self, cfg, steps, trajectory):
         self.cfg = cfg
+        self.trajectory = trajectory
         self.records = []
         # Preserve signed wrench transients even when the general logger is decimated.
         self.force_times = np.empty(steps)
@@ -120,6 +164,20 @@ class Recorder:
                        first_extra_contact_s=self.first_contact, extra_contact_steps=self.extra_contacts,
                        min_base_distance_m=float(self.minimum_base_distance)
                        if np.isfinite(self.minimum_base_distance) else None)
+        if status == 'completed':
+            end = self.trajectory.end_time
+            summary['board_pose_residual'] = tracking_residual_windows(log, end, time)
+            start = self.trajectory.duration - self.trajectory.brake_lead
+            if self.trajectory.brake_lead and time + 1.e-9 >= end and history['time'][-1] >= start:
+                # Include the hold: a post-braking impact must not escape the peak metric.
+                mask = history['time'] >= start - 1.e-9
+                loads = history['internal_wrench'][mask]
+                forces = np.linalg.norm(loads[..., :3], axis=-1)
+                it, arm = np.unravel_index(np.argmax(forces), forces.shape)
+                summary['braking_and_hold'] = dict(
+                    window_s=[start, time], peak_single_arm_force_N=float(forces[it, arm]),
+                    force_peak_time_s=float(history['time'][mask][it]), force_peak_robot=int(arm + 1),
+                    peak_single_arm_moment_Nm=float(np.linalg.norm(loads[..., 3:], axis=-1).max()))
         if self.admittance_history and steps:
             internal, times = history['internal_wrench'], history['time']
             tail = times >= max(0., time - 5. - 1.e-9)

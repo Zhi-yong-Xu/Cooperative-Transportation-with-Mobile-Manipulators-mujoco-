@@ -144,6 +144,7 @@ class PaperNode:
         qr, qrr, self.subtask_min_singular_value, self.ca_nullspace_projector = allocate_pe_motion(
             J, dJ, v, a, Js, dJs, w, dw, damping, ca_velocity, ca_acceleration,
             ca_gradient, ca_gradient_rate, inverse=damped_inverse)
+        self.wrist_velocity_command = v  # read-only diagnostics in scenario.before_step
         self.ca_priority_jacobian = J
         # Eq. (33): e and its derivatives above use the integral at time t.
         # Advance it once per control tick, after forming both references.

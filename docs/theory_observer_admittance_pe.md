@@ -1,6 +1,6 @@
 # Observer_Admittance_PE：期望观测、导纳与能量罐接入 PE 控制
 
-[运行配置](../config/observer_admittance_pe.yaml) 继承 [parameter_estimation.yaml](../config/parameter_estimation.yaml)。**从期望板轨迹到腕部修正参考用阻抗论文的符号；从腕部误差到执行器用参数辨识论文的符号。** 这是一套混合方案，不是 Zeng 论文完整神经自适应阻抗控制器的复现。
+[运行配置](../config/observer_admittance_pe.yaml) 与参数辨识方案分别继承 [shared_pe.yaml](../config/shared_pe.yaml)。共用的是内环公式、模型和参数先验，并非要求反馈增益取值相同；混合方案覆盖的增益见其 YAML。**从期望板轨迹到腕部修正参考用阻抗论文的符号；从腕部误差到执行器用参数辨识论文的符号。** 这是一套混合方案，不是 Zeng 论文完整神经自适应阻抗控制器的复现。
 
 - **Z**：[Distributed Neural Adaptive Impedance Control for Cooperative Manipulation With Unknown Objects](https://doi.org/10.1109/TNNLS.2024.3478215)，取期望观测器、变刚度、能量罐和导纳参考。
 - **R**：[Fully Distributed Cooperation for Networked Uncertain Mobile Manipulators](https://doi.org/10.1109/TRO.2020.2971416)，取实际腕部运动观测、交叉耦合、任务分配的运动学逆解、参数更新和力矩控制。**不使用 R 的轨迹系数分配器**，更不使用 Z 的神经力矩律。

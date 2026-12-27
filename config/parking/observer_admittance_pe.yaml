@@ -1,0 +1,2 @@
+extends: [../observer_admittance_pe.yaml, smooth_stop.yaml]
+name: observer_admittance_pe_parking

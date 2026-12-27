@@ -21,6 +21,17 @@ from src.simulation import Simulator
 
 
 class ParameterEstimationTests(unittest.TestCase):
+    def test_logged_payload_gravity_is_the_static_part_of_the_estimated_effort(self):
+        alg = Simulator(load_config(ROOT/'config/parameter_estimation.yaml')).algorithm
+        alg.before_step(0)
+        for i, (robot, node) in enumerate(zip(alg.robots, alg.nodes)):
+            state = robot.read_state(read_weld=False)
+            J = node.robot_regressor.wrist_kinematics(state.heading)[0]
+            Yg = rigid_reference_regressor(state.rotation, np.zeros(6), np.zeros(6),
+                                           node.robot_regressor.gravity_W, np.zeros(6))
+            expected = node.share * J.T @ Yg @ alg.sample['dynamic_theta'][i, 80:]
+            np.testing.assert_allclose(alg.sample['payload_gravity_effort'][i], expected, atol=1.e-12)
+
     def test_eq18_local_reference_rates_and_frame(self):
         from src.algorithms.parameter_estimation.controllers.paper import ee_reference_frame
         from src.kinematics import rpy_chart, rpy_matrix

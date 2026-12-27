@@ -1,0 +1,62 @@
+# Shared PE controller, plant, priors and contact settings; not a runnable scheme.
+extends: [base.yaml, shared_transport.yaml]
+
+parameter_estimation:
+  allocation_gain: 490
+  allocation_basis_gain: 0.65
+  alpha: 18.0
+  ko: [1, 1, 1, 1, 1, 1]
+  lambda_max: 0.15
+  delta: 0.15
+  subtask_gain: 3.5
+  krc: 1.5
+  mu: 0.02
+  robot_inertia_initial_scale: 0.9
+  payload_theta_initial: [8.0, 0, 0, 0, 2.67, 2.67, 5.33, 0, 0, 0]
+  gamma_chassis: [0.02, 0.0002, 0.0002, 0.0002, 2.0e-05, 2.0e-05, 2.0e-05, 2.0e-05,
+    2.0e-05, 2.0e-05]
+  # First entry of each block adapts mass; first moments/inertia gains are unchanged.
+  gamma_link: [0.015, 0.0002, 0.0002, 0.0002, 2.0e-05, 2.0e-05, 2.0e-05, 2.0e-05,
+    2.0e-05, 2.0e-05]
+  gamma_payload: [1.5, 0.0005, 0.0005, 0.0005, 0.0005, 0.0005, 0.0005, 0.0003, 0.0003,
+    0.0003]
+  theta_k_initial_m: [0.02, -0.02, 0.03]
+  gamma_k: [0.25, 0.25, 0.25]
+  internal_wrench_target_object:
+  - [0, 0, 0, 0, 0, 0]
+  - [0, 0, 0, 0, 0, 0]
+  - [0, 0, 0, 0, 0, 0]
+  - [0, 0, 0, 0, 0, 0]
+  theta_id_initial_m: [0.0, 0.0, 0.0]
+  gamma_id: [0.005, 0.005, 0.005]
+simulation:
+  control_every_steps: 1
+plant:
+  roller_damping: 0.004
+  payload_mass_kg: 12.0
+  payload_yaw_inertia_scale: 1.15
+  robot_inertia_scales:
+  - [0.94, 1.08, 0.93, 1.08]
+  - [1.08, 0.96, 1.06, 0.94]
+  - [0.98, 1.1, 1.1, 0.92]
+  - [1.12, 0.93, 0.95, 1.1]
+  load_fractions: [0.25, 0.25, 0.25, 0.25]
+  weld_torquescale_m: 3.0
+  weld_solref: [0.02, 1.0]
+  weld_solimp: [0.9, 0.95, 0.001, 0.5, 2.0]
+actuation:
+  finger_force: 0.15
+communication:
+  neighbors:
+  - []
+  - [1, 3]
+  - [2]
+  - [1]
+  leader: 1
+
+collision_avoidance:
+  pair_safe_m:
+    payload: 0.04
+  pair_activation_m:
+    payload: 0.055
+  gain: 4.0

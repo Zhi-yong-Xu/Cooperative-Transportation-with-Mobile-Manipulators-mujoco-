@@ -21,8 +21,6 @@ class ParameterEstimationScenario:
     def __init__(self, model, cfg):
         self.model, self.data = model, mujoco.MjData(model)
         p = cfg['parameter_estimation']
-        self.default_duration = cfg['trajectory']['duration']
-        self.curve_duration = cfg['simulation']['duration'] or self.default_duration
         sim = cfg['simulation']
         self.control_every = sim['control_every_steps']
         if not isinstance(self.control_every, int) or self.control_every < 1:
@@ -38,6 +36,8 @@ class ParameterEstimationScenario:
             raise ValueError('Internal targets require one 6D object-origin wrench per robot, summing to zero')
         eta0, *_ = rpy_chart(ctx.home_rotation)
         self.trajectory = shared_transport(np.r_[origin, eta0], cfg['trajectory'])
+        self.default_duration = self.trajectory.end_time
+        self.curve_duration = min(sim['duration'] or self.default_duration, self.default_duration)
         self.neighbors = [tuple(j-1 for j in js) for js in cfg['communication']['neighbors']]
         calibration = self.initialize_reference(cfg)
         self.clearance = ClearanceTask(model, self.robots, cfg['collision_avoidance'])
@@ -108,6 +108,16 @@ class ParameterEstimationScenario:
         target = self.trajectory.sample(self.time).x_W
         desired_grasps = np.tile(target, (len(self.nodes), 1))
         desired_grasps[:, :3] += ctx.offsets @ rpy_matrix(target[3:]).T
+        # Gravity-only part of the estimated payload effort, with the same pre-update
+        # wrist-frame masses/first moments and geometric Jacobians used for this command.
+        # This diagnostic is not an extra feedforward term.
+        g_up = -self.nodes[0].robot_regressor.gravity_W
+        first_moment_W = np.einsum('nij,nj->ni', [s.rotation for s in states], dynamic_theta[:, 81:84])
+        payload_gravity = np.c_[dynamic_theta[:, 80, None] * g_up, np.cross(first_moment_W, g_up)]
+        payload_gravity_effort = ctx.shares[:, None] * np.einsum(
+            'nij,ni->nj', [o.nominal_jacobian for o in obs], payload_gravity)
+        actual_ee = np.stack([np.r_[s.position, n.eta] for s, n in zip(states, self.nodes)])
+        observer_correction = -np.array([n.settings['alpha'] for n in self.nodes])[:, None] * (observed - actual_ee)
         self.sample = dict(active=True, pose=np.r_[board.position, self.board_angles],
                            reference=target,
                            base_xy=np.stack([s.base_position[:2] for s in states]),
@@ -124,6 +134,7 @@ class ParameterEstimationScenario:
                            wheel_torque=np.stack([r.wheel_torque for r in reports]),
                            requested=np.stack([u for u, _, _ in outputs]),
                            dynamic_theta=dynamic_theta,
+                           payload_gravity_effort=payload_gravity_effort,
                            dynamic_model_torque=np.stack([n.dynamic_model_torque for n in self.nodes]),
                            sliding=np.stack([n.sliding for n in self.nodes]),
                            dynamic_theta_rate=np.stack([dd for _, dd, _ in outputs]),
@@ -135,6 +146,13 @@ class ParameterEstimationScenario:
                            internal_theta_rate=np.stack([n.theta_id_rate for n in self.nodes]),
                            **reference_log,
                            desired_ee=refs, observed_ee=observed,
+                           arm_position=np.stack([s.joints for s in states]),
+                           actual_wrist_position=actual_ee[:, :3],
+                           wrist_rate_residual=np.stack([o.rate - n.wrist_velocity_command for o, n in zip(obs, self.nodes)]),
+                           wrist_rate_sliding=np.stack([o.jacobian @ n.sliding for o, n in zip(obs, self.nodes)]),
+                           wrist_rate_allocation=np.stack([o.jacobian @ m[0] - n.wrist_velocity_command
+                                                          for o, m, n in zip(obs, motion, self.nodes)]),
+                           wrist_rate_observer=observer_correction,
                            robust_gain=np.array([kr for _, _, kr in outputs]),
                            **self.clearance.diagnostics())
 

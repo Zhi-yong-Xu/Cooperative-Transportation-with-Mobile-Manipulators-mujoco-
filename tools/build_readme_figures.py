@@ -23,7 +23,8 @@ def read_run(directory: Path, expected: str) -> dict[str, np.ndarray]:
         raise ValueError(f"{directory}: expected a completed {expected} simulation")
 
     with np.load(directory / "transport.npz", allow_pickle=False) as archive:
-        log = {key: archive[key] for key in archive.files}
+        keys = ('time', 'pose', 'reference', 'desired_observer_error')
+        log = {key: archive[key] for key in keys if key in archive}
     with np.load(directory / "internal_wrench_full_rate.npz", allow_pickle=False) as archive:
         force_time = archive["time"]
         internal_wrench = archive["internal_wrench"]
@@ -48,7 +49,8 @@ def pose_error(actual: np.ndarray, reference: np.ndarray) -> np.ndarray:
     return error
 
 
-def build_figures(parameter_run: Path, hybrid_run: Path, output_dir: Path) -> tuple[Path, Path, Path]:
+def build_figures(parameter_run: Path, hybrid_run: Path, output_dir: Path, *,
+                  start_s: float = 0.) -> tuple[Path, Path, Path]:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -58,6 +60,16 @@ def build_figures(parameter_run: Path, hybrid_run: Path, output_dir: Path) -> tu
     t0, t1 = runs[0]["time"], runs[1]["time"]
     if t0.shape != t1.shape or not np.allclose(t0, t1, rtol=0, atol=1.e-9):
         raise ValueError("the two runs must use the same logged time grid")
+    if not np.allclose(runs[0]['reference'], runs[1]['reference'], rtol=0, atol=1.e-9):
+        raise ValueError("the two runs must use the same board reference")
+    if not 0. <= start_s < t0[-1]:
+        raise ValueError("start time must lie within the simulated interval")
+    for run in runs:
+        start = np.searchsorted(run['time'], start_s)
+        force_start = np.searchsorted(run['force_time'], start_s)
+        for key in run:
+            run[key] = run[key][force_start if key in ('force_time', 'wrench_full_rate') else start:]
+    t1 = runs[1]['time']
     output_dir.mkdir(parents=True, exist_ok=True)
     plt.rcParams.update({"font.size": 9, "axes.titlesize": 10, "figure.titlesize": 13})
 
@@ -128,8 +140,9 @@ def main() -> int:
     parser.add_argument("parameter_run", type=Path)
     parser.add_argument("hybrid_run", type=Path)
     parser.add_argument("--output-dir", type=Path, default=Path("docs/figures"))
+    parser.add_argument("--start-s", type=float, default=0., help="plot only the time window from this second")
     args = parser.parse_args()
-    for path in build_figures(args.parameter_run, args.hybrid_run, args.output_dir):
+    for path in build_figures(args.parameter_run, args.hybrid_run, args.output_dir, start_s=args.start_s):
         print(path)
     return 0
 

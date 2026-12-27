@@ -1,0 +1,5 @@
+# Diagnostic only: original path until 28 s, reach the same endpoint at 32 s, hold 20 s.
+trajectory:
+  brake_lead_s: 2.0
+simulation:
+  duration: 52.0
